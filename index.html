@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>KESTREL · 栖居舱 07</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #070f16;
+        color: #fff;
+        font:
+          13px system-ui,
+          sans-serif;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100dvh;
+        outline: none;
+        touch-action: none;
+        cursor: grab;
+      }
+      aside {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(
+          #050e1b88,
+          transparent 16%,
+          transparent 80%,
+          #041120aa
+        );
+        transition: opacity 0.25s;
+      }
+      header,
+      footer {
+        position: absolute;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        left: 3vw;
+        right: 3vw;
+        text-shadow: 0 1px 5px #000;
+      }
+      header {
+        top: 4vh;
+      }
+      footer {
+        bottom: 4vh;
+        flex-wrap: wrap;
+      }
+      b,
+      small {
+        display: block;
+        font: 700 15px/1.6 monospace;
+        letter-spacing: 0.19em;
+      }
+      small {
+        font-size: 10px;
+        font-weight: 500;
+        letter-spacing: 0.14em;
+      }
+      #status {
+        margin-left: auto;
+      }
+      #status:before {
+        content: '';
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        margin-right: 10px;
+        background: #8af2bc;
+        border-radius: 50%;
+      }
+      kbd {
+        padding: 3px 6px;
+        border: 1px solid #ffffff80;
+        border-radius: 4px;
+        margin: 0 5px;
+        background: #09121d66;
+      }
+      #go {
+        margin-left: auto;
+        font-weight: bold;
+        letter-spacing: 0.08em;
+        background: #fde6c4;
+        color: #15202a;
+        padding: 12px 18px;
+        text-shadow: none;
+        border-radius: 4px;
+      }
+      .play aside,
+      .hidden aside {
+        opacity: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="view" tabindex="0" aria-label="生活舱三维漫游"></canvas>
+    <aside>
+      <header>
+        <svg
+          width="43"
+          height="43"
+          viewBox="0 0 44 44"
+          fill="none"
+          stroke="white"
+          stroke-width="2"
+        >
+          <circle cx="22" cy="22" r="19" />
+          <path d="M4 29L27 8 19 25 31 19 15 39" stroke-width="3" />
+          <circle cx="34" cy="12" r="4" fill="#ff7839" stroke="none" />
+        </svg>
+        <div>
+          <b>KESTREL</b><small>HABITAT 07 &nbsp; / &nbsp; 生活舱</small>
+        </div>
+        <small id="status">LOADING</small>
+      </header>
+      <footer>
+        <span><kbd>WASD</kbd>移动</span><span><kbd>Shift</kbd>快走</span
+        ><span><kbd>L</kbd>灯光</span><span><kbd>R</kbd>复位</span
+        ><span><kbd>Esc</kbd>退出控制</span><span id="go">正在载入舱室…</span>
+      </footer>
+    </aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
