@@ -1,5 +1,13 @@
 # Kestrel · 07 号生活舱
 
+## UE5 · Windows 第一人称样板间
+
+[本地运行与打包](UE5/README.md) · [项目文件](UE5/StellarShip.uproject) · [Windows 脚本](UE5/Deploy.ps1)
+
+从 V2 导出了烘焙后的舱体、观测窗与独立屏幕。首次启动请在 UE5 目录依次运行 `.\Deploy.ps1 Test` 和 `.\Deploy.ps1 Play`，由 Unreal Engine 5.6.x 生成关卡。当前提供 C++ 源码和导入数据，尚未在 Windows 下完成 UE 编译与打包验证。原版网页命令仍启动 V1。
+
+![导出的 FBX 和贴图在 Blender 中读回后的全景](UE5/Proof/ReadbackHero.jpg)
+
 ## V2 单人生活舱 · Blender 样板间
 
 [下载独立场景 Kestrel.blend](https://raw.githubusercontent.com/Lendle-King/Stellar-Ship/V2/v2/Kestrel.blend) · [八机位预览、前后对照与离线重建](v2/README.md)

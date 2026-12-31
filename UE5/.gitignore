@@ -1,0 +1,13 @@
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+*.sln
+*.VC.db
+Out/
+Content/Generated/
+Content/__ExternalActors__/
+Content/__ExternalObjects__/
+*.suo
+__pycache__/
