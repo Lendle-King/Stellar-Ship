@@ -1,0 +1,134 @@
+{
+  "blend_sha256": "b87fbfb87b560f4495ccc4e55f9a8afd530ed59d2aafefe4c1cdbed8c60b5b03",
+  "standalone_open": {
+    "area_lights": [
+      "Bunk",
+      "Courtesy",
+      "Courtesy.001",
+      "Earth",
+      "Fill",
+      "Task",
+      "TopA",
+      "TopB"
+    ],
+    "blender": "4.3.2",
+    "by_collection": {
+      "Accessories": 51493,
+      "Aft": 428,
+      "Bench": 55512,
+      "Bunk": 30352,
+      "Ceiling": 18404,
+      "Chair": 9716,
+      "Deck": 17120,
+      "Display": 54761,
+      "Linen": 203592,
+      "Optics": 2,
+      "Orbit": 168,
+      "Port": 32996,
+      "Portal": 20688,
+      "Starboard": 32996,
+      "Station": 17908,
+      "Window": 16424
+    },
+    "cameras": [
+      "Hero",
+      "Lookout",
+      "Materials",
+      "Rest",
+      "Studio"
+    ],
+    "images": {
+      "SyntheticHorizon": [
+        3072,
+        1152
+      ],
+      "cotton_jersey_diff_1k.jpg": [
+        1024,
+        1025
+      ],
+      "metal.png": [
+        1024,
+        1024
+      ],
+      "office_notepads_diff": [
+        1024,
+        1024
+      ],
+      "office_notepads_nor_gl": [
+        1024,
+        1024
+      ],
+      "office_notepads_rough": [
+        1024,
+        1024
+      ],
+      "potted_plant_04_diff": [
+        1024,
+        1024
+      ],
+      "potted_plant_04_nor_gl": [
+        1024,
+        1024
+      ],
+      "potted_plant_04_rough": [
+        1024,
+        1024
+      ],
+      "wool_boucle_diff_1k.jpg": [
+        1024,
+        1269
+      ]
+    },
+    "object_types": {
+      "CAMERA": 5,
+      "CURVE": 4,
+      "FONT": 10,
+      "LIGHT": 8,
+      "MESH": 1015
+    },
+    "viewport_triangles": 562560
+  },
+  "offline_rebuild_same_verify_summary": true,
+  "cycles_previews": {
+    "Hero.jpg": {
+      "pixels": [
+        1600,
+        900
+      ],
+      "max_samples": 32,
+      "sha256": "798d34947103266017fce1e38d2de5458fb9e805a6c283d485d3e1244954f17c"
+    },
+    "Lookout.jpg": {
+      "pixels": [
+        1088,
+        612
+      ],
+      "max_samples": 18,
+      "sha256": "5dabd20191c24dc0679c79a8c9751074aa24434ba30b3f3965fe01ce48ec9dbe"
+    },
+    "Materials.jpg": {
+      "pixels": [
+        1088,
+        612
+      ],
+      "max_samples": 18,
+      "sha256": "c7766d60afcf22737dcff7eec3220e1bd4b1bea55adabd4b145d0c1bb2bd0a10"
+    },
+    "Rest.jpg": {
+      "pixels": [
+        1088,
+        612
+      ],
+      "max_samples": 18,
+      "sha256": "656241e8565417e8d5d64f11a276e44017981da1bb82969783b639b5b7b4aa41"
+    },
+    "Studio.jpg": {
+      "pixels": [
+        1088,
+        612
+      ],
+      "max_samples": 18,
+      "sha256": "3da5bc9e50d5523d3905fbe639906d6780b1692d8bfd22f5c07fb09d8568ae1e"
+    }
+  }
+}

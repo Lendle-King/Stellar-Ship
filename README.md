@@ -1,5 +1,16 @@
 # Kestrel · 07 号生活舱
 
+## V2 单人生活舱 · Blender 样板间
+
+[下载独立场景 Kestrel.blend](https://raw.githubusercontent.com/Lendle-King/Stellar-Ship/V2/v2/Kestrel.blend) · [五机位渲染、离线重建与素材来源](v2/README.md)
+
+![V2 主视角，Blender Cycles 渲染](v2/preview/Hero.jpg)
+
+在 Blender 4.3.2 中打开场景，按 F12 查看默认主机位。V2 的建模脚本和素材位于 `v2/`。下方的网页启动命令仍运行原版。
+
+## V1 · Babylon.js 漫游
+
+
 约 8 × 5 × 3 米的原创轨道生活舱，使用 Blender Python 生成，Babylon.js、TypeScript 和 Vite 实时渲染。玩家从后舱门出发，左边是四个独立铺位，右边是配餐台和储物区，前方是观景舷窗与轨道监视器。
 
 ![日班，浏览器实机截图](docs/day.jpg)
