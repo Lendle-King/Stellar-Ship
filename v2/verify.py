@@ -9,7 +9,16 @@ import numpy as np
 scene = bpy.context.scene
 assert bpy.app.background and bpy.data.filepath
 assert scene.render.engine == "CYCLES" and scene.camera.name == "Hero"
-expected = {"Hero", "Studio", "Rest", "Materials", "Lookout"}
+expected = {
+    "Hero",
+    "Studio",
+    "Rest",
+    "Materials",
+    "Lookout",
+    "Return",
+    "Cabin",
+    "DeskView",
+}
 cams = {o.name for o in scene.objects if o.type == "CAMERA"}
 assert cams == expected, cams
 assert len(bpy.data.libraries) == 0, "Library not appended"
@@ -24,6 +33,12 @@ required = {
     "Rig",
     "Orbit",
     "Chair",
+    "Structure",
+    "Personal",
+    "Garden",
+    "Fieldwork",
+    "Observation",
+    "Airlock",
 }
 assert required.issubset(c.name for c in scene.collection.children)
 images = {}
@@ -49,11 +64,37 @@ for label in [
     "potted_plant_04_pot",
     "office_notepads_a4_b",
     "Duvet",
+    "Handhold",
+    "Window clamp",
+    "Grip collar",
+    "Reading button",
+    "Monitor arm",
+    "Postcard",
+    "Earcup",
+    "Star field",
+    "Orbital arc",
+    "Vine",
+    "Hatch study",
+    "Hatch leaf",
+    "Optics barrel",
 ]:
     assert any(o.name.startswith(label) for o in scene.objects), label
-assert scene.objects["Pod"].location.x < 0 < scene.objects["Brushed lip"].location.x
+assert (
+    scene.objects["Pod"].location.x
+    < 0
+    < min(v.co.x for v in scene.objects["Brushed lip"].data.vertices)
+)
 assert min(v.co.y for v in scene.objects["Observation glass"].data.vertices) > 3
 assert abs(scene.objects["DeckCore"].dimensions.y - 7.1) < 1e-4
+# Verify a curved surface, an independent sky and the new equipment.
+arc = scene.objects["Orbital arc"]
+assert arc.data.uv_layers.active and len(arc.data.vertices) > 10000
+assert arc.dimensions.y > 20 and scene.objects["Star field"].bound_box[0][1] > 400
+assert all(scene.objects[name].data.clip_end > 420 for name in cams)
+assert sum(ob.name.startswith("History") for ob in scene.objects) == 14
+assert sum(ob.name.startswith("Hatch leaf") for ob in scene.objects) == 2
+assert scene.objects["Duvet"].dimensions.z > 0.14
+assert scene.objects["Star field"].visible_camera
 dg = bpy.context.evaluated_depsgraph_get()
 counts = collections.Counter()
 faces = collections.Counter()

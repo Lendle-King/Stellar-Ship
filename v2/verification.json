@@ -1,5 +1,5 @@
 {
-  "blend_sha256": "b87fbfb87b560f4495ccc4e55f9a8afd530ed59d2aafefe4c1cdbed8c60b5b03",
+  "blend_sha256": "8483b8ec243a3915f8f35c5e4f166d7f2148c5631eb26d31ef438e7c8d8bda53",
   "standalone_open": {
     "area_lights": [
       "Bunk",
@@ -13,34 +13,43 @@
     ],
     "blender": "4.3.2",
     "by_collection": {
-      "Accessories": 51493,
-      "Aft": 428,
-      "Bench": 55512,
-      "Bunk": 30352,
-      "Ceiling": 18404,
-      "Chair": 9716,
-      "Deck": 17120,
-      "Display": 54761,
-      "Linen": 203592,
+      "Accessories": 30981,
+      "Aft": 188,
+      "Airlock": 62590,
+      "Bench": 49896,
+      "Bunk": 25072,
+      "Ceiling": 12404,
+      "Chair": 8180,
+      "Deck": 4400,
+      "Display": 36656,
+      "Fieldwork": 21453,
+      "Garden": 20380,
+      "Linen": 99540,
+      "Observation": 17329,
       "Optics": 2,
-      "Orbit": 168,
-      "Port": 32996,
-      "Portal": 20688,
-      "Starboard": 32996,
-      "Station": 17908,
-      "Window": 16424
+      "Orbit": 34678,
+      "Personal": 18571,
+      "Port": 21524,
+      "Portal": 30453,
+      "Starboard": 21524,
+      "Station": 11500,
+      "Structure": 15304,
+      "Window": 35928
     },
     "cameras": [
+      "Cabin",
+      "DeskView",
       "Hero",
       "Lookout",
       "Materials",
       "Rest",
+      "Return",
       "Studio"
     ],
     "images": {
       "SyntheticHorizon": [
-        3072,
-        1152
+        2816,
+        1024
       ],
       "cotton_jersey_diff_1k.jpg": [
         1024,
@@ -80,23 +89,55 @@
       ]
     },
     "object_types": {
-      "CAMERA": 5,
-      "CURVE": 4,
-      "FONT": 10,
+      "CAMERA": 8,
+      "CURVE": 86,
+      "FONT": 43,
       "LIGHT": 8,
-      "MESH": 1015
+      "MESH": 1737
     },
-    "viewport_triangles": 562560
+    "viewport_triangles": 578553
   },
   "offline_rebuild_same_verify_summary": true,
+  "custom_log_test_passed": true,
+  "comparison": {
+    "base": "595a33914c99c62509fdd22bf315c1835bf9d910",
+    "unchanged_position_rotation_lens_sensor": [
+      "Hero",
+      "Lookout",
+      "Materials",
+      "Rest",
+      "Studio"
+    ],
+    "new_cameras": [
+      "Cabin",
+      "DeskView",
+      "Return"
+    ]
+  },
   "cycles_previews": {
+    "Cabin.jpg": {
+      "pixels": [
+        1088,
+        612
+      ],
+      "max_samples": 18,
+      "sha256": "1c52ea38df355671ad22ce5a6c4334f39e4ebffc89b9074e5c71b185a2acb555"
+    },
+    "DeskView.jpg": {
+      "pixels": [
+        1088,
+        612
+      ],
+      "max_samples": 18,
+      "sha256": "88503e87b42223c011e59a56cdad56a4acda9946dc530775697d7ce301b13acc"
+    },
     "Hero.jpg": {
       "pixels": [
         1600,
         900
       ],
       "max_samples": 32,
-      "sha256": "798d34947103266017fce1e38d2de5458fb9e805a6c283d485d3e1244954f17c"
+      "sha256": "448b1288cd5a8f4d49eb7e33c051a583b272f39f9b90c08d25de550a81559d61"
     },
     "Lookout.jpg": {
       "pixels": [
@@ -104,7 +145,7 @@
         612
       ],
       "max_samples": 18,
-      "sha256": "5dabd20191c24dc0679c79a8c9751074aa24434ba30b3f3965fe01ce48ec9dbe"
+      "sha256": "888824a8f790854834e2e8da1d12300277c95e7aebec2532e82afec8d479b69b"
     },
     "Materials.jpg": {
       "pixels": [
@@ -112,7 +153,7 @@
         612
       ],
       "max_samples": 18,
-      "sha256": "c7766d60afcf22737dcff7eec3220e1bd4b1bea55adabd4b145d0c1bb2bd0a10"
+      "sha256": "5b93582acaba6f68e07001237b0f012f1c172ad21d4d061e9fc5bbbe32fbf3f0"
     },
     "Rest.jpg": {
       "pixels": [
@@ -120,7 +161,15 @@
         612
       ],
       "max_samples": 18,
-      "sha256": "656241e8565417e8d5d64f11a276e44017981da1bb82969783b639b5b7b4aa41"
+      "sha256": "72d01b3360b019461eb509292904cb60a789bb32cd895ca0ef905c893d74a087"
+    },
+    "Return.jpg": {
+      "pixels": [
+        1088,
+        612
+      ],
+      "max_samples": 18,
+      "sha256": "06482d0c22f0c23aba0231a4dce91b4bc7dac7b4e8781b271301c1f47e240125"
     },
     "Studio.jpg": {
       "pixels": [
@@ -128,7 +177,7 @@
         612
       ],
       "max_samples": 18,
-      "sha256": "3da5bc9e50d5523d3905fbe639906d6780b1692d8bfd22f5c07fb09d8568ae1e"
+      "sha256": "60b2aff98c6cd00e654f6d56283db73a3d0903a8ab959816b2ba95c1ae6ad426"
     }
   }
 }

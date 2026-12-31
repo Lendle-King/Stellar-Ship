@@ -14,7 +14,16 @@ sc.render.image_settings.file_format = "JPEG"
 sc.render.image_settings.quality = 96
 names = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 for name in names or ["Hero"]:
-    if name not in {"Hero", "Studio", "Rest", "Lookout", "Materials"}:
+    if name not in {
+        "Hero",
+        "Studio",
+        "Rest",
+        "Lookout",
+        "Materials",
+        "Return",
+        "Cabin",
+        "DeskView",
+    }:
         raise ValueError(name)
     sc.camera = bpy.data.objects[name]
     sc.render.filepath = str(root / "preview" / (name + ".jpg"))

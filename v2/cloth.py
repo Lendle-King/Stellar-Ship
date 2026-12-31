@@ -32,15 +32,15 @@ for j in range(ny + 1):
     for i in range(nx + 1):
         u = i / nx
         t = j / ny
-        x = -2.004 + 1.115 * u + 0.058 * cos(6 * t + 2 * u) * u
-        y = -1.924 + 1.982 * t + 0.099 * cos(8 * u + 4) * t + 0.024 * sin(9 * u)
+        x = -2.004 + 1.139 * u + 0.024 * cos(6 * t + 2 * u) * u
+        y = -1.924 + 1.982 * t + 0.072 * cos(8 * u + 4) * t + 0.024 * sin(9 * u)
         z = (
             1.03
-            + 0.062 * sin(12 * u + 7 * t)
-            + 0.035 * cos(23 * u - 17 * t)
-            + 0.023 * sin(31 * u + 15 * t)
-            + 0.018 * sin(43 * t + 5 * u)
-            + 0.075 * exp(-(((t - 0.917) * 30) ** 2))
+            + 0.048 * sin(10 * u + 7 * t)
+            + 0.019 * cos(17 * u - 17 * t)
+            + 0.009 * sin(27 * u + 15 * t)
+            + 0.009 * sin(29 * t + 5 * u)
+            + 0.061 * exp(-(((t - 0.892) * 19) ** 2))
         )
         v.append((x, y, z))
 faces = [
@@ -56,9 +56,9 @@ o = bpy.data.objects.new("Cover", me)
 s.collection.objects.link(o)
 c = o.modifiers.new("Drop", "CLOTH")
 cfg = c.settings
-cfg.quality = 8
+cfg.quality = 12
 cfg.mass = 0.27
-cfg.bending_stiffness = 1.0
+cfg.bending_stiffness = 4.8
 cfg.tension_stiffness = 24
 cfg.compression_stiffness = 22
 cfg.shear_stiffness = 14
@@ -72,11 +72,11 @@ cc.use_self_collision = True
 cc.self_distance_min = 0.009
 cc.distance_min = 0.014
 cc.collision_quality = 3
-for frame in range(1, 24):
+for frame in range(1, 33):
     s.frame_set(frame)
     dg = bpy.context.evaluated_depsgraph_get()
     ev = o.evaluated_get(dg).data
-    if frame == 23:
+    if frame == 32:
         co = np.asarray([tuple(p.co) for p in ev.vertices], dtype="f")
         print(frame, co.min(0), co.max(0), flush=True)
         assert np.isfinite(co).all() and co[:, 2].min() > 0 and co[:, 2].max() < 1.6
