@@ -6,8 +6,12 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "assets": "blender -b -t 4 --factory-startup --python-exit-code 1 -P blender/hab.py",
-    "test": "node --experimental-strip-types tests/verify.mjs"
+    "assets": "npm run assets:gi && npm run assets:lite && npm run assets:probes && npm run assets:pbr",
+    "test": "node --experimental-strip-types tests/verify.mjs",
+    "assets:gi": "blender -b -t 7 --factory-startup --python-exit-code 1 -P blender/hab.py",
+    "assets:probes": "blender -b -t 7 --factory-startup --python-exit-code 1 -P blender/probes.py",
+    "assets:pbr": "blender -b -t 7 --factory-startup --python-exit-code 1 -P blender/surfaces.py",
+    "assets:lite": "blender -b -t 7 --factory-startup --python-exit-code 1 -P blender/lite.py"
   },
   "dependencies": {
     "@babylonjs/core": "8.56.2",

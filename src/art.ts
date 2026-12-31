@@ -1,6 +1,7 @@
 import {
   DynamicTexture,
   MeshBuilder,
+  Mesh,
   Scene,
   StandardMaterial,
   Color3,
@@ -15,57 +16,6 @@ function seeded(seed: number) {
 function texture(scene: Scene, name: string, w: number, h: number) {
   const tex = new DynamicTexture(name, { width: w, height: h }, scene, true)
   return { tex, c: tex.getContext() as unknown as Ctx }
-}
-
-// Seamless paint grain, brushed micro scratches and a woven surface.
-export function surface(scene: Scene, fabric: boolean) {
-  const { tex, c } = texture(scene, 'grain', 1024, 1024)
-  const rng = seeded(82)
-  const im = c.createImageData(1024, 1024)
-  for (let y = 0; y < 1024; y++)
-    for (let x = 0; x < 1024; x++) {
-      const n = fabric
-        ? 193 + 31 * Math.sin((x * Math.PI) / 2) * Math.cos((y * Math.PI) / 2)
-        : 235
-      const k = (x + y * 1024) * 4
-      im.data[k] = im.data[k + 1] = im.data[k + 2] = n + rng() * 25 - 12
-      im.data[k + 3] = 255
-    }
-  c.putImageData(im, 0, 0)
-  if (!fabric)
-    for (let j = 0; j < 2300; j++) {
-      const x = rng() * 1024,
-        y = rng() * 1024,
-        l = rng() ** 6 * 101
-      c.strokeStyle = rng() > 0.4 ? '#29160428' : '#ffffffb0'
-      c.lineWidth = rng() * 0.8
-      c.beginPath()
-      c.moveTo(x, y)
-      c.lineTo(x + l, y + l * (rng() - 0.5))
-      c.stroke()
-    }
-  tex.wrapU = tex.wrapV = 1
-  tex.anisotropicFilteringLevel = 8
-  tex.update()
-  const normal = texture(scene, 'grain-normal', 1024, 1024)
-  const bump = normal.c.createImageData(1024, 1024)
-  const pixels = c.getImageData(0, 0, 1024, 1024).data
-  for (let y = 0; y < 1024; y++)
-    for (let x = 0; x < 1024; x++) {
-      const k = (x + y * 1024) * 4
-      const strength = fabric ? 0.72 : 0.36
-      bump.data[k] =
-        128 + strength * (pixels[k] - pixels[4 * (y * 1024 + ((x + 1) % 1024))])
-      bump.data[k + 1] =
-        128 + strength * (pixels[k] - pixels[4 * (((y + 1) % 1024) * 1024 + x)])
-      bump.data[k + 2] = 255
-      bump.data[k + 3] = 255
-    }
-  normal.c.putImageData(bump, 0, 0)
-  normal.tex.wrapU = normal.tex.wrapV = 1
-  normal.tex.gammaSpace = false
-  normal.tex.update()
-  return { tex, bump: normal.tex }
 }
 
 function unlit(scene: Scene, tex: DynamicTexture, alpha = false) {
@@ -156,13 +106,119 @@ export function orbit(scene: Scene) {
 }
 
 type Mark = [string, number[], number, number, string, string, string]
-export async function signage(scene: Scene) {
+// Static markings share one texture and one draw, including serial plates.
+function plate(c: Ctx, label: string, fg: string, bg: string) {
+  if (label.startsWith('#')) {
+    const [title, subtitle] = label.slice(1).split('|')
+    c.fillStyle = '#202a30'
+    c.fillRect(6, 6, 500, 116)
+    c.fillStyle = fg
+    c.fillRect(14, 14, 484, 41)
+    c.fillStyle = '#14171c'
+    c.font = 'bold 34px monospace'
+    c.fillText(title, 26, 45, 450)
+    c.fillStyle = '#e6e6ce'
+    c.font = 'bold 20px monospace'
+    c.fillText(subtitle, 23, 82, 302)
+    c.font = '18px monospace'
+    c.fillText('07   /   KESTREL INDUSTRIES', 23, 107)
+    const random = seeded(182)
+    for (let i = 343; i < 492; i += 2 + Math.round(random() * 7))
+      c.fillRect(i, 67, 1 + random() * 4, 40)
+  } else {
+    if (bg !== 'clear') {
+      c.fillStyle = bg
+      c.fillRect(0, 0, 512, 128)
+    }
+    c.font = 'bold 96px monospace'
+    c.textAlign = 'center'
+    c.fillStyle = fg
+    c.fillText(label, 256, 99, 490)
+  }
+}
+function contactShadows(scene: Scene) {
+  const { tex, c } = texture(scene, 'Counter contact', 128, 128)
+  const g = c.createRadialGradient(64, 64, 0, 64, 64, 64)
+  g.addColorStop(0, 'rgba(0,0,0,.97)')
+  g.addColorStop(0.42, 'rgba(0,0,0,.81)')
+  g.addColorStop(0.64, 'rgba(0,0,0,.32)')
+  g.addColorStop(1, 'rgba(0,0,0,0)')
+  c.fillStyle = g
+  c.fillRect(0, 0, 128, 128)
+  tex.update()
+  const mat = unlit(scene, tex, true)
+  const geometry = [
+    [0.387, 3.31, 0.938, 0.26, 0.26],
+    [-0.46, 3.525, 0.938, 0.53, 0.53],
+    [1.57, 0.41, 0.992, 0.269, 0.269],
+    [1.816, 0.948, 0.992, 0.54, 0.54],
+    [1.63, -0.73, 0.992, 0.48, 0.66],
+    [1.55, 1.64, 1.1105, 0.24, 0.24],
+    [1.91, -0.64, 0.992, 0.33, 1.14],
+    [1.88, 1.64, 0.992, 0.93, 1.23],
+  ]
+  const patches = geometry.map(([x, y, z, width, height]) => {
+    const p = MeshBuilder.CreatePlane('soft contact', { width, height }, scene)
+    p.position.set(x, z, -y)
+    p.rotation.x = Math.PI / 2
+    p.material = mat
+    return p
+  })
+  Mesh.MergeMeshes(patches, true)?.freezeWorldMatrix()
+}
+
+export async function signage(scene: Scene, lite: boolean) {
+  contactShadows(scene)
   const data: Mark[] = await (await fetch('./labels.json')).json()
-  const materials = new Map<string, StandardMaterial>()
+  for (const [i, y] of [-0.795, 0.08, 0.955, 1.83].entries()) {
+    data.push([
+      'right',
+      [1.457, y + 0.238, 0.755],
+      0.202,
+      0.057,
+      '#G-' + (i + 1) + '  /  LATCH|LOCK DURING TRANSIT',
+      'clear',
+      '#ffba53',
+    ])
+  }
+  for (const s of [-1, 1]) {
+    data.push([
+      'front',
+      [s * 2.17, 3.756, 0.778],
+      0.287,
+      0.092,
+      '#CAUTION|PRESSURIZED SYSTEM',
+      'clear',
+      '#ffa744',
+    ])
+    data.push([
+      'left',
+      [-1.274, s * 1.18 + 0.6, 2.49],
+      0.337,
+      0.064,
+      '#O₂ SUPPLY|KEEP INTAKE CLEAR',
+      'clear',
+      '#a1dbdf',
+    ])
+  }
+  data.push([
+    'right',
+    [1.465, 1.65, 1.511],
+    0.315,
+    0.05,
+    '#THERMAL  /  96 C|DISPENSER   B-07',
+    'clear',
+    '#ffd25f',
+  ])
+  const { tex, c } = texture(scene, 'stencils', 2048, 2048)
+  const mat = unlit(scene, tex, true)
+  const batch: Mesh[] = []
+  const screens = new Map<string, StandardMaterial>()
+  let index = 0
   for (const [side, [x, y, z], width, height, label, bg, fg] of data) {
-    const panel = MeshBuilder.CreatePlane(label, { width, height }, scene)
-    panel.position = new Vector3(x, z, -y)
-    panel.rotation.y = (
+    const p = MeshBuilder.CreatePlane(label, { width, height }, scene)
+    p.position.set(x, z, -y)
+    p.rotation.y = (
       {
         front: Math.PI,
         back: 0,
@@ -171,41 +227,50 @@ export async function signage(scene: Scene) {
         floor: Math.PI,
       } as Record<string, number>
     )[side]
-    if (side === 'floor') panel.rotation.x = Math.PI / 2
-    const key = label + fg
-    if (!materials.has(key)) {
-      const display = label.startsWith('@')
-      const { tex, c } = texture(scene, label, 1024, display ? 512 : 192)
-      if (display) {
-        telemetry(c, label, 0)
-        let tick = -1
-        scene.onBeforeRenderObservable.add(() => {
-          const t = Math.floor(performance.now() / 250)
-          if (t !== tick) {
-            telemetry(c, label, t)
-            tex.update()
-            tick = t
-          }
-        })
-      } else {
-        if (bg !== 'clear') {
-          c.fillStyle = bg
-          c.fillRect(0, 0, 1024, 192)
-        }
-        c.font = 'bold 149px monospace'
-        c.textAlign = 'center'
-        c.fillStyle = fg
-        c.fillText(label, 512, 143, 980)
+    if (side === 'floor') p.rotation.x = Math.PI / 2
+    if (!label.startsWith('@')) {
+      const ox = (index % 4) * 512,
+        oy = Math.floor(index / 4) * 128
+      if (oy >= 2048) throw Error('Decal sheet full')
+      c.save()
+      c.translate(ox, oy)
+      plate(c, label, fg, bg)
+      c.restore()
+      const uv = p.getVerticesData('uv')!
+      for (let i = 0; i < uv.length; i += 2) {
+        uv[i] = (ox + 512 * (1 - uv[i])) / 2048
+        uv[i + 1] = 1 - (oy + 128 * (1 - uv[i + 1])) / 2048
       }
-      tex.update()
-      tex.uScale = -1
-      tex.uOffset = 1
-      materials.set(key, unlit(scene, tex, !display))
+      p.setVerticesData('uv', uv)
+      p.material = mat
+      batch.push(p)
+      index++
+    } else {
+      if (!screens.has(label)) {
+        const scale = lite ? 0.5 : 1
+        const display = texture(scene, label, 1024 * scale, 512 * scale)
+        display.c.scale(scale, scale)
+        display.tex.uScale = -1
+        display.tex.uOffset = 1
+        let tick = -1
+        const draw = () => {
+          const t = Math.floor(performance.now() / 250)
+          if (t === tick) return
+          telemetry(display.c, label, t)
+          display.tex.update()
+          tick = t
+        }
+        draw()
+        scene.onBeforeRenderObservable.add(draw)
+        screens.set(label, unlit(scene, display.tex))
+      }
+      p.material = screens.get(label)!
+      p.freezeWorldMatrix()
     }
-    panel.material = materials.get(key)!
   }
+  tex.update()
+  Mesh.MergeMeshes(batch, true)?.freezeWorldMatrix()
 }
-
 function telemetry(c: Ctx, mode: string, t: number) {
   const aqua = '#a1faff',
     orange = '#ff9956'

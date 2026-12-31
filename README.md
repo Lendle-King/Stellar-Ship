@@ -15,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-打开终端显示的地址，一般为 [localhost:5173](http://localhost:5173/)。首次启动需解压模型并编译着色器。若帧率偏低，可访问 [轻量模式](http://localhost:5173/?lite)，它关闭 SSAO2 和泛光，并限制渲染分辨率。
+打开终端显示的地址，一般为 [localhost:5173](http://localhost:5173/)。首次启动需解压模型并编译着色器。若帧率偏低，可访问 [轻量模式](http://localhost:5173/?lite)。也可使用 [实时统计](http://localhost:5173/?stats) 或组合使用 `?lite&stats`。
 
 | 操作 | 功能 |
 | --- | --- |
@@ -26,10 +26,26 @@ npm run dev
 | R | 回到后舱门，面向舷窗 |
 | Esc | 释放指针 |
 | H | 切换未锁定时的界面提示 |
+| P | 实时显示实际绘制帧率、绘制调用数、分辨率与帧率上限 |
 
 ![夜班，浏览器实机截图](docs/dark.jpg)
 
-![轻量模式，从观景台回望后舱门](docs/rear.jpg)
+![配餐台与舷窗](docs/galley.jpg)
+
+## 画质与负载
+
+| 设置 | 默认 | 轻量模式 |
+| --- | --- | --- |
+| 最高内部分辨率 | 1920 × 1080 | 1366 × 768 |
+| 实际模型三角形数 | 598,424 | 504,019 |
+| 活动帧率上限 | 60 | 30 |
+| Cycles 静态漫反射 | 2048² | 2048² |
+| 预过滤 HDR 探针 | 舱尾、中央、观景台 | 仅中央 |
+| PBR 颜色、粗糙度、金属度与遮蔽 | 开启 | 开启 |
+| 微表面法线、泛光 | 开启 | 关闭 |
+| 仪表纹理 | 1024 × 512 | 512 × 256 |
+
+两档都不运行实时路径追踪、反射探针重绘或全屏 SSAO。超过 2.5 秒无输入且没有按键按下时上限降为 12 FPS，页面隐藏后跳过场景绘制。帧率上限是节能策略，实际帧率与显卡、分辨率、浏览器和硬件加速状态有关。第一人称步速按实际渲染间隔计算。
 
 ## 测试与发布
 
@@ -39,27 +55,34 @@ npm run build
 npm run preview
 ```
 
-测试在 Node 24 中检查 GLB 结构、顶点属性、仪表数据和通行边界。构建输出在 `dist/`，可整个目录放在静态 HTTP 服务下。Vite 使用相对路径，支持子目录部署。请勿双击打开 HTML。服务器应原样提供 `hab.bin`，不要将文件内的 gzip 标为 HTTP Content-Encoding，否则浏览器可能解压两次。
+测试检查 GLB、第二套 UV、通行范围、材质纹理、光照图以及每个 ENV 文件的六个面和各级 mip。构建后把整个 `dist/` 放到 HTTP 服务即可。部署时要允许加载 `public` 下的三个 **Babylon 二进制环境贴图**（aft.env、mid.env、bow.env）。`hab.bin` 和 `lite.bin` 是内部 gzip 包装的 GLB，原样提供，不要额外标成 HTTP Content-Encoding gzip。
 
-## 更改模型
+## 重建离线资产
 
-使用已验证的 Blender 4.3.2（含 NumPy 和 glTF 导出器），将 blender 加入 PATH 后在仓库根目录执行以下命令。建议先提交本地修改，命令会重新生成两个 public 文件。
+仅修改素材时需要。安装 Blender 4.3.2，确认 `blender` 位于 PATH，并在仓库根目录运行下列命令。烘焙阶段需要较长时间，默认用 7 个 CPU 线程。生成结果会覆盖 public 中的对应文件。中间 EXR、原始辐照数据与图块边界留在 tmp，均不上传。
 
 ```sh
 npm run assets
 npm test
 ```
 
-- [blender/hab.py](blender/hab.py) 使用米和 Z 向上坐标。通过 bmesh 生成带倒角的硬表面、异形接头、管线、软包和道具，按材质合批。用三种半径过滤 4 cm 体素遮挡场，在法线方向采样，写入顶点颜色。遮挡是静态近似，主要用于加强接缝层次。
-- [public/hab.bin](public/hab.bin) 是 gzip 包装的标准 GLB，约 10.4 MiB。当前版本共 598,424 个三角形、17 个材质批次。用以下命令可取出 GLB 导入 Blender。
-- [public/labels.json](public/labels.json) 保存标识和显示器的位置。修改布局请同步调整 [src/walk.ts](src/walk.ts) 中的平面碰撞范围。Blender 坐标 (x,y,z) 对应 Babylon 右手坐标 (x,z,-y)。
-- [src/art.ts](src/art.ts) 生成可平铺的色彩与法线纹理、行星背景、设备标识和 4 Hz 模拟仪表。它们在运行时叠加，单独导入 GLB 时不会显示。
-- [src/main.ts](src/main.ts) 加载资源并设置 PBR、分区灯光、SSAO2、Bloom、FXAA 和 ACES。
+| 命令 | 输入与输出 |
+| --- | --- |
+| `npm run assets:gi` | [舱体](blender/hab.py) 与 [光照](blender/lighting.py) 生成 GLB、标识位置、光照贴图、三个 EXR 和探针位置 |
+| `npm run assets:lite` | [轻量模型](blender/lite.py) 从完整 GLB 剔除对整个漫游范围始终背向的三角形。更改眼高或通行范围后需要同步调整 lo 和 hi 并重新执行 |
+| `npm run assets:probes` | [探针处理](blender/probes.py) 读取上一阶段的 EXR，生成三个 Babylon ENV v2 文件 |
+| `npm run assets:pbr` | [表面生成器](blender/surfaces.py) 独立生成 4 套可平铺的颜色、切线法线和 ORM 贴图 |
+
+完整的 `assets` 命令按表中顺序执行。想缩短试烘时间可先降低采样数，例如在 Bash 中执行 `SPP=8 npm run assets:gi`。默认设置为 40 次采样、最多 4 次漫反射反弹。若修改几何或灯光，应一并重建光照、轻量模型和反射。用以下命令可将模型解包为标准 GLB。
 
 ```sh
 node -e "require('fs').writeFileSync('hab.glb',require('zlib').gunzipSync(require('fs').readFileSync('public/hab.bin')))"
 ```
 
-## 样板间范围
+## 场景实现与取舍
 
-本版面向桌面键鼠，采用固定眼高和沿家具轮廓滑动的碰撞检测。舱门关闭，铺位、柜门和仪表作为陈设。舷窗外为程序化远景。以 NASA Punk 为设计参考，几何及图形均由本项目生成。与大型商业游戏相比，独立资产的手绘磨损、织物细节、间接光与反射仍有差距。
+- 约 59.8 万个三角形按材质和反射区合成 48 批。Blender 使用米、Z 向上，Babylon 使用右手坐标 (x,z,-y)。改布局时也要同步更新 [漫游边界](src/walk.ts) 和 [标识与接触阴影](src/art.ts)。
+- UV0 用于搪漆、拉丝金属、织物和压纹地板。ORM 的红、绿、蓝通道分别调制遮蔽、粗糙度和金属度。UV1 对应 4,452 个主表面图块，约 37 像素/米。Cycles 将含表面颜色的直接与间接漫反射烘入独立贴图。每个图块独立降噪并扩展边界。细小紧固件和窄边保留顶点遮蔽与实时补光。
+- 三个 1024 × 512 线性 HDR 全景经离线 GGX 预过滤，存为每面 256² 的 RGBD 立方体贴图，含 9 级 mip。[材质绑定](src/lighting.ts) 对每组物体选择一个盒投影探针，保留随观察方向变化的反射。实时灯光采用半球光和两个局部补光，后处理使用 ACES 与 FXAA。
+- 局部探针是固定采集结果，物件跨区时不做多探针混合。窗外程序化行星及动态图表仅在浏览器中绘制，不会实时出现在探针中。夜班通过衰减同一套光照与反射并调整灯具实现。运行时的纹理和程序化效果需要在网页中查看。
+- 本版针对键鼠漫游，固定眼高，舱门与柜体为静态陈设。[帧率控制](src/performance.ts) 可单独调整。视觉目标是原创的工业风生活舱，采用近似静态光照，尚未在不同桌面独显、集显上完成基准测试。

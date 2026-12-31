@@ -3,3 +3,4 @@ dist/
 *.blend*
 *.log
 __pycache__/
+tmp/

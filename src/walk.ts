@@ -63,8 +63,11 @@ export function walk(
     keys.clear()
     drag = false
   }
+  let previous = performance.now()
   scene.onBeforeRenderObservable.add(() => {
-    const dt = Math.min(0.075, scene.getEngine().getDeltaTime() / 1000)
+    const now = performance.now()
+    const dt = Math.min(0.075, (now - previous) / 1000)
+    previous = now
     const forward = +keys.has('KeyW') - +keys.has('KeyS')
     const right = +keys.has('KeyD') - +keys.has('KeyA')
     const speed =
@@ -78,4 +81,5 @@ export function walk(
     if (inside(x, p.z)) p.x = x
     if (inside(p.x, z)) p.z = z
   })
+  return () => keys.size > 0
 }

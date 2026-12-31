@@ -5,8 +5,12 @@ from mathutils import Vector, Matrix
 from pathlib import Path
 import numpy as np
 
+import sys,os
+sys.path.insert(0,str(Path(__file__).parent))
+import lighting
 root = Path(__file__).resolve().parents[1] / 'public'
 root.mkdir(exist_ok=True)
+(root.parent/"tmp").mkdir(exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 random.seed(41)
 # Swatches in sRGB, metalness, perceptual roughness
@@ -22,6 +26,8 @@ palette = {
     'led': ('66fbc1',0,.4), 'amber': ('ff8422',0,.4)
 }
 batches = {}
+spans = {}
+objects = []
 cache = {}
 marks = []
 # Compact baked ambient visibility field. Blockers are stamped in a 4 cm grid.
@@ -54,7 +60,12 @@ def part(m, p, d, bevel=.006, rot=None, sides=0, soft=False):
         cache[key]=([v.co.copy() for v in bm.verts], [tuple(v.index for v in f.verts) for f in bm.faces])
         bm.free()
     verts,faces=cache[key]
-    vs,fs=batches.setdefault(m,([],[]))
+    zone='aft' if p[1]<-1.15 else 'bow' if p[1]>1.15 else 'mid'
+    group=m+'_'+zone
+    vs,fs=batches.setdefault(group,([],[]))
+    ranges=spans.setdefault(group,[])
+    first=ranges[-1][1] if ranges else 0
+    ranges.append((first,first+sum(map(len,faces))))
     offset=len(vs)
     if not rot and min(d)>.035:
         stamp(p,d)
@@ -401,8 +412,10 @@ for name,(verts,faces) in batches.items():
     mesh.update()
     obj=bpy.data.objects.new(name,mesh)
     bpy.context.collection.objects.link(obj)
+    objects.append(obj)
+    name=name.split("_")[0]
     hexcode,metal,rough=palette[name]
-    mat=bpy.data.materials.new(name)
+    mat=bpy.data.materials.get(name) or bpy.data.materials.new(name)
     mat.diffuse_color=(*[(c/255.)**2.2 for c in bytes.fromhex(hexcode)],1)
     mat.metallic=metal
     mat.roughness=rough
@@ -424,10 +437,15 @@ for name,(verts,faces) in batches.items():
     layer.data.foreach_set('color',colors.ravel())
     mesh.color_attributes.active_color=layer
 
+lighting.atlas(objects,spans)
 out=root/'hab.glb'
 bpy.ops.export_scene.gltf(filepath=str(out),export_format='GLB',export_yup=True,
-    export_attributes=True,export_vertex_color='ACTIVE',export_all_vertex_colors=True)
+    export_attributes=True,export_texcoords=True,export_vertex_color='ACTIVE',export_all_vertex_colors=True)
 (root/'hab.bin').write_bytes(gzip.compress(out.read_bytes(),compresslevel=6,mtime=0))
 out.unlink()
 (root/'labels.json').write_text(json.dumps(marks,ensure_ascii=False,indent=1))
 print('Exported',len(batches),'batches',sum(len(f) for v,f in batches.values()),'polygons')
+
+sc=lighting.setup(objects)
+lighting.capture(sc,root)
+lighting.bake(sc,objects,root)
