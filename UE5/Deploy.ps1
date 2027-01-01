@@ -48,7 +48,7 @@ function Confirm-KestrelFiles {
         }
         $count++
     }
-    if ($count -ne 53) { throw "Incomplete optimized manifest ($count files)" }
+    if ($count -ne 56) { throw "Incomplete optimized manifest ($count files)" }
     Write-Host "Verified all $count input files."
 }
 

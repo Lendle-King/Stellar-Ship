@@ -6,6 +6,31 @@
 
 [工作台](Proof/OptimizedOffice.jpg) · [卧铺](Proof/OptimizedBed.jpg) · [舱门](Proof/OptimizedRear.jpg)
 
+## 观景长椅与地球
+
+| Blender 4.3.2 回读，1280 × 720 | 更新前 | 更新后 |
+| --- | --- | --- |
+| 观景长椅 | [原始断层与黑点](Proof/SeatBefore.jpg) | [毛毯、靠枕与五块坐垫](Proof/OptimizedSeat.jpg) |
+| 近窗 | [原始云层](Proof/EarthBefore.jpg) | [新地球](Proof/OptimizedEarth.jpg) · [34° 向下变焦](Proof/OptimizedZoom.jpg) |
+
+- [软装生成](Tools/upholstery.py) 识别七个完整连通体。原始 1024² 共享烘焙图上可复现折面明暗断层，射线检查也发现部分毛毯内层穿到外层之前。新网格保留原三角形，拉手附近向外避让最多 14 mm。毛毯与靠枕用逐顶点半球遮蔽和方向光生成连续明暗，坐垫保留独立的接触阴影，第二套 UV 平铺斜纹。仅对验证闭合、绕序一致且正体积的长椅软装剔除背面，不对该批次自动减面。内层交叠仍存在，因此不要把此材质切回双面。当前方案适用于静态舱内光照。
+- [地球生成](Tools/earth.py) 将 NASA 地表、云层、云影和大气边缘离线合成为 4096 × 2048 纹理。使用原弧面，UE 导入为 BC7 并生成 mip，运行时仍采样一张地球贴图。海陆与云带按观景角度重映射，不用于地理定位或实时气象。完整 mip 链的地球纹理约 10.7 MiB，另有约 1 MiB 的软装明暗图及约 0.33 MiB 的织纹。显存开销增加，长椅软装多一次纹理采样。其余舱内物体仍有原始烘焙的精度限制。
+- [meshoptimizer v0.23](https://github.com/zeux/meshoptimizer/tree/v0.23) 以 MIT 开源，通过 [离线接口](Tools/cache_order.py) 处理 FabricThin0、FabricThin1、LoungeThin1。只在 16 与 32 项缓存模型的顶点变换次数均降低至少 10% 时接受重排。未引入运行时 DLL、采样降级、几何量化或额外减面。三组使用平滑法线，本项目的 Unlit 材质不读取法线。若改为动态光照，应重新检查法线、切线和远景 LOD。
+- 以相同的新材质对照重排前后的三个批次，140,524 个三角形的有序角点位置和 UV 按面排序后完全一致。七组 Blender 读回 JPEG 解码后像素差为零。16 项缓存模型估算从 228,212 次降至 96,255 次，32 项从 218,745 次降至 92,335 次。模型按位置与 UV 分顶点，不包含 UE 构建时的切线拆分、再次排序和硬件差异。该数据不能预测整帧 GPU 耗时。
+
+### 对比更新前的 ue5-optimized
+
+关闭编辑器，在 UE5 目录执行。使用原生分辨率，按显示器修改宽高。已有工程在 Test 时按指纹重新导入。首次对比需要能从 origin 获取旧提交。
+
+```powershell
+.\Deploy.ps1 Check
+.\Deploy.ps1 Test
+.\Compare.ps1 -BeforeMaterials -Width 1920 -Height 1080
+.\Compare.ps1 -BeforeMaterials -Width 1920 -Height 1080 -Reverse
+```
+
+此开关将 Base 固定在 [0141a99](https://github.com/Lendle-King/Stellar-Ship/commit/0141a99a7a04fe24cedb1e0175714303e3c447d7)，两版都使用 Optimized 地图及相同的漫游、缓存、观景策略。结果在 `Saved/Compare/Materials/<时间戳>/Summary.csv`。预热后交替运行三轮，比较 Walk、Pan 的 GPUP50ms 和 GPUP95ms 及缓存命中率。若耗时升高，查看同目录 GPU 轨道和纹理显存，尤其是新增织纹和地球 mip。自动路线未覆盖俯看毛毯，请另外运行 `.\Deploy.ps1 Play -Stats`，慢慢靠近长椅、俯看布面、左右平移，再检查近窗缩放和静止缓存的清晰度。
+
 ## 已部署版本升级
 
 关闭游戏和编辑器，在仓库根目录运行。已有同名本地分支时改用 `git switch ue5-optimized` 并核对本地改动。新地图在 `Content/Optimized`，不会覆盖旧的 `Content/Generated`。手动修改过旧地图的内容不会自动迁移。两版共用存档槽。
@@ -91,7 +116,7 @@ $env:UE_ROOT = 'D:\Epic\UE_5.6'
 
 | 命令 | 作用 |
 | --- | --- |
-| `.\Deploy.ps1 Check` | 检查 53 个输入文件的 SHA-256，无需安装 UE |
+| `.\Deploy.ps1 Check` | 检查 56 个输入文件的 SHA-256，无需安装 UE |
 | `.\Deploy.ps1 Prepare` | 编译编辑器模块，首次或导入数据变化时生成原生资产 |
 | `.\Deploy.ps1 Test` | 先 Prepare，再实际启动 UE 的游戏模式进行自检，自检不读取或写入个人存档 |
 | `.\Deploy.ps1 Play` | 先 Prepare，再全屏运行游戏模式，可加 `-Windowed` 使用 1600 × 900 窗口 |
@@ -137,14 +162,35 @@ $env:UE_ROOT = 'D:\Epic\UE_5.6'
 
 ## 资产和渲染实现
 
-- 源资源沿用 [V2 许可及清单](../v2/README.md#外部素材与许可)。原始 22 个输入保留在 Payload。Optimized 存放 29 个新网格、共享表面纹理和布局，复用原始地球、星空和显示器。原生资产由编辑器生成，Windows 部署无需 Blender。
-- [optimize.py](Tools/optimize.py) 只对正体积、闭合且方向一致的连通体做背面检查，移除对所有允许眼位均背向的三角形。布料和坐垫保留双面。运行时 LOD0 从 567,733 减至 526,660 三角面。32 个区域中 12 个单面，17 个较大网格让 UE 在导入时生成 65% 和 35% 目标比例的远景 LOD，实际结果见导入日志。为避免轮廓和烘焙 UV 损伤，近景保留高精度。
-- UV0 延用原本含颜色的烘焙光照，UV1 为十个硬表面分区叠加共享的 512 像素、48 cm 周期细纹。八组铭牌使用独立的原始矢量轮廓与常量颜色。未重新分解所有材质的漫反射和光照，源烘焙已经损失的图案无法靠细纹恢复。
+- 源资源沿用 [V2 许可及清单](../v2/README.md#外部素材与许可)。原始 22 个输入保留在 Payload。Optimized 存放 29 个新网格、共享表面纹理和布局，复用原始地球弧面、星空和显示器。原生资产由编辑器生成，Windows 部署无需 Blender。
+- [optimize.py](Tools/optimize.py) 只对正体积、闭合且方向一致的连通体做背面检查，移除对所有允许眼位均背向的三角形。卧铺布料保留双面。运行时 LOD0 从 567,733 减至 526,660 三角面。32 个区域中 13 个单面，16 个较大网格让 UE 在导入时生成 65% 和 35% 目标比例的远景 LOD，实际结果见导入日志。为避免轮廓和烘焙 UV 损伤，近景保留高精度。
+- 除长椅软装及地球外，UV0 沿用原本含颜色的烘焙光照，UV1 为十个硬表面分区叠加共享的 512 像素、48 cm 周期细纹。八组铭牌使用独立的原始矢量轮廓与常量颜色。未重新分解所有材质的漫反射和光照，源烘焙已经损失的图案无法靠细纹恢复。
 - 固定观景眼位的保守可见性按三角形预计算，覆盖 72° 水平视野、宽高比至少 4:3 及有限转动余量。进入安全范围只保留 Orbit 和 Stars 共 34,678 三角面。越界恢复全部组件。普通漫游按分区边界和引擎剔除处理。改变相机轴约束、走动范围、眼高或模型位置时必须重建并复核。
 - [KestrelViewport.cpp](Source/StellarShip/KestrelViewport.cpp) 在 Slate 合成前通过 RHI 保存一次场景颜色，使用渲染线程确认的序号复用，命中时跳过世界绘制。状态变化、方向、FOV、视口尺寸、贴图刷新和失焦使缓存失效。当前只面向静态飞船，新增动画、动态光源或其他渲染变化须同步更新 SceneRevision 或禁用缓存。GPU 仍需传输和合成画面，缓存另占一张同尺寸颜色纹理。
 - [Habitat.cpp](Source/StellarShip/Habitat.cpp) 的交互层使用 Slate，场景内的显示器保留 CanvasRenderTarget，编辑期间暂停重绘，退出同步。专注倒计时不依赖界面绘制频率。
 
 ### 开发者复现
+
+**素材与复现**　NASA Blue Marble 地表来自 [NASA SVS 2915](https://svs.gsfc.nasa.gov/2915/)（Eric Sokolowsky），云图来自 [NASA Earth Observatory, The Blue Marble (2002)](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/)。Image by Reto Stöckli, enhancements by Robert Simmon, NASA/GSFC. 本项目进行了裁取、投影变换、调色与分层合成。原图不随工程分发。
+
+已提交成品。仅在重建地球时需要下面两张 NASA 源图，脚本会校验 SHA-256。以下开发命令从 UE5 目录执行。
+
+```powershell
+$B = 'C:\Program Files\Blender Foundation\Blender 4.3\blender.exe'
+New-Item -ItemType Directory -Force Saved\NASA | Out-Null
+Invoke-WebRequest 'https://svs.gsfc.nasa.gov/vis/a000000/a002900/a002915/bluemarble-east-4096.png' -OutFile Saved\NASA\bluemarble-east-4096.png
+Invoke-WebRequest 'https://assets.science.nasa.gov/content/dam/science/esd/eo/content-feature/bluemarble/images/cloud_combined_2048.jpg' -OutFile Saved\NASA\cloud_combined_2048.jpg
+& $B -b --factory-startup --python-exit-code 1 -P Tools\earth.py -- Saved\NASA
+```
+
+重建网格并复现离线重排时，使用带 CMake 的 VS 2022 x64 开发环境。未指定 MESHOPT_LIB 时保留原面序，适合渲染对照。重建地球后必须再运行 optimize.py 更新清单。FBX 写入时间戳，重建的二进制哈希可能变化。
+
+```powershell
+git clone --depth 1 --branch v0.23 https://github.com/zeux/meshoptimizer.git Saved/meshoptimizer
+cmake -S Saved/meshoptimizer -B Saved/meshbuild -G "Visual Studio 17 2022" -A x64 -DMESHOPT_BUILD_SHARED_LIBS=ON
+cmake --build Saved/meshbuild --config Release
+$env:MESHOPT_LIB = (Resolve-Path Saved\meshbuild\Release\meshoptimizer.dll).Path
+```
 
 仅需检查已提交的资源时运行最后一行。重新生成会改写优化网格与清单，先备份手工修改。改变 V2 设计时先按原 [导出脚本](Tools/export.py)、[显示器脚本](Tools/screen.py)、[原始输入检查](Tools/check_payload.py) 重建 Payload，并同步调整铭牌筛选位置、相机可达范围、分区计数和校验条件。
 

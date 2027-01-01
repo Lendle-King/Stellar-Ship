@@ -339,36 +339,36 @@
     ],
     "vista": false
   },
+  "LoungeThin1": {
+    "source": "Upholstery",
+    "single": true,
+    "grain": true,
+    "triangles": 40984,
+    "low": [
+      199.741,
+      -200.45,
+      21.341
+    ],
+    "high": [
+      292.3,
+      200.45,
+      92.464
+    ],
+    "vista": false
+  },
   "LoungeThin0": {
     "source": "Lounge",
     "single": false,
     "grain": false,
-    "triangles": 20234,
+    "triangles": 24796,
     "low": [
       -203.557,
-      -199.526,
-      -0.45
-    ],
-    "high": [
-      296.6,
-      236.85,
-      252.4
-    ],
-    "vista": false
-  },
-  "LoungeThin1": {
-    "source": "Lounge",
-    "single": false,
-    "grain": false,
-    "triangles": 45546,
-    "low": [
-      124.6,
       -236.85,
       -0.45
     ],
     "high": [
       296.6,
-      199.526,
+      236.85,
       252.4
     ],
     "vista": false

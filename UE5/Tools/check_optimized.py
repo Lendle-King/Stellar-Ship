@@ -77,13 +77,24 @@ def decode(path):
             tex.image = bpy.data.images.load(
                 str(folder / (key + ".png")), check_existing=True
             )
+            if key in ("Upholstery", "BlueMarble"):
+                expected = (512, 512) if key == "Upholstery" else (4096, 2048)
+                assert tuple(tex.image.size) == expected
+                assert (uv >= 0).all() and (uv <= 1).all()
+                tex.extension = "EXTEND"
             nt.links.new(coord.outputs[0], tex.inputs[0])
             return tex.outputs[0]
 
         layers = [n for n in geom.elems if n.id == b"LayerElementUV"]
-        color = sample(layers[0], source, directory)
+        if source == "Orbit":
+            color = sample(layers[0], "BlueMarble", optimized)
+        elif source == "Upholstery":
+            color = sample(layers[0], source, optimized)
+        else:
+            color = sample(layers[0], source, directory)
         if meta["grain"]:
-            grain = sample(layers[1], "Finish", optimized)
+            tile = "Weave" if source == "Upholstery" else "Finish"
+            grain = sample(layers[1], tile, optimized)
             mix = nt.nodes.new("ShaderNodeVectorMath")
             mix.operation = "MULTIPLY"
             nt.links.new(color, mix.inputs[0])
@@ -92,7 +103,20 @@ def decode(path):
             light.inputs[1].default_value = 2
         nt.links.new(color, light.inputs[0])
         if name == "Orbit":
-            light.inputs[1].default_value = 2.7
+            light.inputs[1].default_value = 1.18
+    if source == "Upholstery":
+        assert meta["single"] and meta["grain"]
+        assert len(layers) == 2
+        coords = values(layers[0], "UV").reshape(-1, 2)[values(layers[0], "UVIndex")]
+        quadrants = coords.reshape(-1, 3, 2) >= 0.5
+        assert (quadrants == quadrants[:, :1]).all(), "Pad palette boundary crossed"
+        geom_node = nt.nodes.new("ShaderNodeNewGeometry")
+        mix_shader = nt.nodes.new("ShaderNodeMixShader")
+        clear = nt.nodes.new("ShaderNodeBsdfTransparent")
+        nt.links.new(geom_node.outputs["Backfacing"], mix_shader.inputs[0])
+        nt.links.new(light.outputs[0], mix_shader.inputs[1])
+        nt.links.new(clear.outputs[0], mix_shader.inputs[2])
+        nt.links.new(mix_shader.outputs[0], nt.nodes.get("Material Output").inputs[0])
     assert len(face) == meta["triangles"]
     assert np.allclose(pos.min(0), meta["low"], atol=0.01)
     assert np.allclose(pos.max(0), meta["high"], atol=0.01)
@@ -122,6 +146,9 @@ sc.view_settings.view_transform = "Standard"
 sc.render.image_settings.file_format = "JPEG"
 sc.render.image_settings.quality = 95
 for name, eye, at, mm in [
+    ("Seat", (-0.35, 1.115, 1.51), (-0.39, 2.38, 0.465), 37),
+    ("Earth", (0, 2.38, 1.42), (0, 50, 3.1), 24.77),
+    ("Zoom", (0, 2.38, 1.42), (0, 50, -5.5), 58.87),
     ("Hero", (0, -2.94, 1.51), (0, 2.9, 0.885), 20.7),
     ("Office", (-0.196, -2.236, 1.708), (1.567, -0.771, 1.119), 30),
     ("Bed", (0.351, -1.683, 1.358), (-1.779, -0.382, 1.095), 31),

@@ -1,6 +1,7 @@
 """Blender 4.3, factory startup. Rebuild optimized UE meshes from the audited FBX payload."""
 
 from pathlib import Path
+import sys
 import hashlib
 import json
 import bpy
@@ -11,6 +12,11 @@ root = Path(__file__).resolve().parents[1]
 src = root / "Payload"
 out = root / "Optimized"
 out.mkdir(exist_ok=True)
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import upholstery
+from cache_order import optimize_batch
+
 layout = {}
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.scene.unit_settings.scale_length = 0.01
@@ -84,21 +90,26 @@ def glyphs(name, tri):
         yield "Ink", plane(0, 49) & (abs(z - 230.4) < 2)
 
 
-def emit(key, source, tri, uv, single, grain=False):
+def emit(key, source, tri, uv, single, grain=False, tile=None):
     if not len(tri):
         return
+    if source in ("Upholstery", "Fabric"):
+        tri, uv, tile = optimize_batch(key, tri, uv, tile)
     p, indices = np.unique(tri.reshape(-1, 3), axis=0, return_inverse=True)
     me = bpy.data.meshes.new(key)
     me.from_pydata(p.tolist(), [], indices.reshape(-1, 3).tolist())
     me.uv_layers.new(name="Baked").data.foreach_set("uv", uv.astype("f").ravel())
-    if grain:
+    if grain and tile is None:
         # Box projection with a fixed physical repeat distance. Only UV1 repeats.
         normal = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
         axis = np.argmax(abs(normal), axis=1)
         tile = np.empty_like(uv)
         for a in range(3):
             tile[axis == a] = tri[axis == a][:, :, [(a + 1) % 3, (a + 2) % 3]] / 48
+    if grain:
         me.uv_layers.new(name="Finish").data.foreach_set("uv", tile.astype("f").ravel())
+    if source in ("Upholstery", "Fabric"):
+        me.polygons.foreach_set("use_smooth", np.ones(len(tri), dtype=bool))
     me.uv_layers.active_index = 0
     me.uv_layers[0].active_render = True
     obj = bpy.data.objects.new(key, me)
@@ -118,6 +129,8 @@ def emit(key, source, tri, uv, single, grain=False):
     )
     obj.select_set(False)
     pts, faces, layers = read(out / (key + ".fbx"))
+    if source == "Upholstery":
+        assert solid_faces(pts, faces).all(), "Cannot cull open or inverted fabric"
     assert np.allclose(pts[faces], tri, atol=0.0001)
     assert np.allclose(layers[0], uv, atol=0.0001)
     if grain:
@@ -140,9 +153,10 @@ def optimize(name):
     p, faces, layers = read(src / (name + ".fbx"))
     tri, uv = p[faces], layers[0]
     single = solid_faces(p, faces)
-    # Keep cushions and draped fabrics two-sided even on closed islands.
+    # Keep legacy cloth two-sided. The new closed bench batch is audited below.
+    closed = single
     if name in ("Lounge", "Fabric"):
-        single[:] = False
+        single = np.zeros_like(single)
     normal = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     length = np.linalg.norm(normal, axis=1)
     normal /= np.maximum(length[:, None], 1e-10)
@@ -162,6 +176,11 @@ def optimize(name):
         "open",
         int((keep & ~single).sum()),
     )
+    if name == "Lounge":
+        soft, cloth, shade, weave = upholstery.fabrics(p, faces, out)
+        assert keep[soft].all() and closed[soft].all()
+        emit("LoungeThin1", "Upholstery", cloth, shade, True, True, weave)
+        keep &= ~soft
     for solid in (True, False):
         ids = np.flatnonzero(keep & (single == solid))
         if not len(ids):
@@ -171,7 +190,6 @@ def optimize(name):
         axis = 1 if name in ("Airlock", "Lounge", "Portal") else 0
         cuts = {
             "Airlock": [0],
-            "Lounge": [0],
             "Portal": [0],
             "Shell": [-170, 70],
             "Berth": [-90],
@@ -239,7 +257,13 @@ for name, meta in layout.items():
     json.dumps(layout, indent=2) + "\n", encoding="utf8", newline="\n"
 )
 files = [out / (k + ".fbx") for k in layout if k not in ("Stars", "Orbit", "Screen")]
-files += [out / "layout.json", out / "Finish.png"]
+files += [
+    out / "layout.json",
+    out / "Finish.png",
+    out / "Upholstery.png",
+    out / "Weave.png",
+    out / "BlueMarble.png",
+]
 hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
 (out / "checksums.json").write_text(
     json.dumps(hashes, indent=2) + "\n", encoding="utf8", newline="\n"

@@ -245,8 +245,7 @@ void AHabitatPawn::AttachScreen()
         ++Sections;
         if (It->ActorHasTag(TEXT("KS_Interior")))
             Interior.Add(TWeakObjectPtr<AActor>(*It));
-        // This single room has only eight streamable, baked atlases. Keep close-up
-        // detail available without disabling streaming for unrelated UE assets.
+        // Pin the room textures without disabling streaming for unrelated UE assets.
         if (bManageDisplay)
             Part->SetTextureForceResidentFlag(true);
         if (It->ActorHasTag(TEXT("KS_Screen")))

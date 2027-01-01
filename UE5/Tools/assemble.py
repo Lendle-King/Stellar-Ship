@@ -64,18 +64,26 @@ materials = {}
 def sample(key):
     if key in textures:
         return textures[key]
-    if key == "Finish":
-        tex = import_one(OPT / "Finish.png", ue.Texture2D, "Light")
+    if key in ("Finish", "Weave"):
+        tex = import_one(OPT / (key + ".png"), ue.Texture2D, "Light")
         props(
             tex,
             srgb=True,
-            compression_settings=ue.TextureCompressionSettings.TC_DEFAULT,
+            compression_settings=(
+                ue.TextureCompressionSettings.TC_BC7
+                if key == "Weave"
+                else ue.TextureCompressionSettings.TC_DEFAULT
+            ),
             address_x=ue.TextureAddress.TA_WRAP,
             address_y=ue.TextureAddress.TA_WRAP,
         )
         require(lib.save_loaded_asset(tex, False), "Cannot save detail tile")
     else:
-        tex = import_one(SRC / (key + ".png"), ue.Texture2D, "Light")
+        path = {
+            "Orbit": OPT / "BlueMarble.png",
+            "Upholstery": OPT / "Upholstery.png",
+        }.get(key, SRC / (key + ".png"))
+        tex = import_one(path, ue.Texture2D, "Light")
         # Avoid accidental normal-map detection on the blue Earth.
         props(
             tex,
@@ -84,7 +92,18 @@ def sample(key):
             address_x=ue.TextureAddress.TA_CLAMP,
             address_y=ue.TextureAddress.TA_CLAMP,
         )
-        if key in ("Orbit", "Screen"):
+        if key == "Orbit":
+            props(
+                tex,
+                compression_settings=ue.TextureCompressionSettings.TC_BC7,
+                mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
+            )
+        if key == "Upholstery":
+            # 512 x 512 light palette and contact pads. Never mix neighbouring fabrics via mips.
+            props(
+                tex, compression_settings=ue.TextureCompressionSettings.TC_EDITOR_ICON
+            )
+        if key in ("Upholstery", "Screen"):
             props(
                 tex,
                 never_stream=True,
@@ -134,7 +153,7 @@ def material(meta):
             # Baked radiance on UV0, repeated physical finish on UV1.
             tile = props(
                 node(ue.MaterialExpressionTextureSample, -890, 320),
-                texture=sample("Finish"),
+                texture=sample("Weave" if key == "Upholstery" else "Finish"),
                 const_coordinate=1,
             )
             gain = props(node(ue.MaterialExpressionMultiply, -620, 320), const_b=2.0)
@@ -150,7 +169,7 @@ def material(meta):
                 )
             output = mix
         if key == "Orbit":
-            mul = props(node(ue.MaterialExpressionMultiply, -300), const_b=2.7)
+            mul = props(node(ue.MaterialExpressionMultiply, -300), const_b=1.18)
             require(
                 mel.connect_material_expressions(output, "", mul, "A"),
                 "Orbit connection",
@@ -211,7 +230,13 @@ def geometry(key, meta):
             >= 2,
             key + " missing finish UV",
         )
-    if meta["triangles"] >= 10000 and key != "Orbit":
+    if meta["source"] == "Upholstery":
+        # Reimport may retain LODs generated for the old LoungeThin1 asset.
+        if mesh.get_num_lods() > 1:
+            editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
+            require(editor.remove_lods(mesh), "Could not remove old bench LODs")
+        require(mesh.get_num_lods() == 1, "Unexpected upholstery LOD count")
+    elif meta["triangles"] >= 10000 and key != "Orbit":
         # Keep original triangles near the viewer. Tiny vector signs never reduce.
         editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
         settings = ue.StaticMeshReductionOptions(

@@ -5,6 +5,7 @@ param(
     [ValidateRange(960,7680)][int]$Width = 1920,
     [ValidateRange(540,4320)][int]$Height = 1080,
     [switch]$IncludeLive,
+    [switch]$BeforeMaterials,
     [switch]$Reverse
 )
 Set-StrictMode -Version Latest
@@ -14,6 +15,11 @@ $EngineRoot = (Resolve-Path -LiteralPath $EngineRoot).Path
 $editor = Join-Path $EngineRoot 'Engine/Binaries/Win64/UnrealEditor.exe'
 $base = '4be7c7f7fe4c3b787d7838b1d78b57fa19b77710'
 $root = Join-Path $PSScriptRoot 'Saved/Compare'
+if ($BeforeMaterials) {
+    $base = '0141a99a7a04fe24cedb1e0175714303e3c447d7'
+    $root = Join-Path $root 'Materials'
+}
+Write-Host "Benchmark baseline $base"
 $results = Join-Path $root (Get-Date -Format 'yyyyMMdd-HHmmss')
 [void][IO.Directory]::CreateDirectory($results)
 $old = Join-Path $root 'Base/UE5'
@@ -28,12 +34,17 @@ function Install-KestrelBaseline {
     git -C $repo rev-parse --verify --quiet "$base^{commit}" | Out-Null
     if ($LASTEXITCODE -ne 0) {
         git -C $repo fetch --depth=1 origin $base
-        if ($LASTEXITCODE -ne 0) { throw 'Need the ue5-dev baseline commit. Check git remote origin.' }
+        if ($LASTEXITCODE -ne 0) { throw "Need baseline $base. Check git remote origin." }
     }
     $zip = Join-Path $root 'UE5.zip'
     git -C $repo archive --format=zip "--output=$zip" $base UE5
     if ($LASTEXITCODE -ne 0) { throw 'git archive failed' }
     Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $root 'Base') -Force
+    if ($BeforeMaterials) {
+        # Same native route and timing driver already present in this revision.
+        Set-Content -LiteralPath $version -Value $tag -Encoding ASCII
+        return
+    }
     $src = Join-Path $old 'Source/StellarShip'
     foreach ($file in @('Measure.inl','Route.h')) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot "Source/StellarShip/$file") -Destination $src -Force
@@ -71,7 +82,10 @@ function Invoke-KestrelRun([string]$Name) {
     $dir = $PSScriptRoot
     $map = 'Optimized'
     $more = ''
-    if ($Name -eq 'Base') { $dir = $old; $map = 'Generated' }
+    if ($Name -eq 'Base') {
+        $dir = $old
+        if (!$BeforeMaterials) { $map = 'Generated' }
+    }
     if ($Name -eq 'Live') { $more = ' -KestrelNoCache -KestrelNoVista' }
     $project = Join-Path $dir 'StellarShip.uproject'
     $trace = Join-Path $results "$Name.utrace"
@@ -92,6 +106,7 @@ function Invoke-KestrelRun([string]$Name) {
 }
 
 Install-KestrelBaseline
+Set-Content -LiteralPath (Join-Path $results 'baseline.txt') -Value $base -Encoding ASCII
 foreach ($dir in @($old,$PSScriptRoot)) {
     & (Join-Path $dir 'Deploy.ps1') Prepare -EngineRoot $EngineRoot
 }
