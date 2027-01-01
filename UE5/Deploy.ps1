@@ -9,22 +9,25 @@ param(
     [switch]$Reimport,
     [Alias('Profile')]
     [ValidateSet('Balanced','Eco','Native')]
-    [string]$DisplayProfile = 'Balanced',
+    [string]$DisplayProfile = 'Native',
     [ValidateRange(15,60)]
     [int]$MaxFPS = 60,
     [switch]$Windowed,
-    [switch]$Stats
+    [switch]$Stats,
+    [switch]$NoCache,
+    [switch]$NoVista
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $Project = Join-Path $PSScriptRoot 'StellarShip.uproject'
-$Map = '/Game/Generated/Habitat'
+$Map = '/Game/Optimized/Habitat'
 $Assembly = Join-Path $PSScriptRoot 'Tools/assemble.py'
 $Manifest = Join-Path $PSScriptRoot 'Payload/checksums.json'
+$Optimized = Join-Path $PSScriptRoot 'Optimized/checksums.json'
 $Saved = Join-Path $PSScriptRoot 'Saved'
 $Ready = Join-Path $Saved 'Kestrel.ready'
 $Stamp = Join-Path $Saved 'Kestrel.stamp'
-$World = Join-Path $PSScriptRoot 'Content/Generated/Habitat.umap'
+$World = Join-Path $PSScriptRoot 'Content/Optimized/Habitat.umap'
 
 function Confirm-KestrelFiles {
     $files = Get-Content -LiteralPath $Manifest -Raw | ConvertFrom-Json
@@ -32,12 +35,21 @@ function Confirm-KestrelFiles {
     foreach ($entry in $files.PSObject.Properties) {
         $file = Join-Path $PSScriptRoot ('Payload/' + $entry.Name)
         if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $entry.Value) {
-            throw "Payload mismatch: $file. Restore it from ue5-dev or rerun the export verification."
+            throw "Payload mismatch: $file. Restore it from ue5-optimized or rerun the export verification."
         }
         $count++
     }
     if ($count -ne 22) { throw "Expected 11 FBX, 10 PNG and one layout. Found $count." }
-    Write-Host "Verified all $count payload files."
+    $second = Get-Content -LiteralPath $Optimized -Raw | ConvertFrom-Json
+    foreach ($entry in $second.PSObject.Properties) {
+        $file = Join-Path $PSScriptRoot ('Optimized/' + $entry.Name)
+        if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $entry.Value) {
+            throw "Optimized asset mismatch: $file"
+        }
+        $count++
+    }
+    if ($count -ne 53) { throw "Incomplete optimized manifest ($count files)" }
+    Write-Host "Verified all $count input files."
 }
 
 function Invoke-KestrelTool([string]$Tool, [string[]]$Arguments) {
@@ -63,7 +75,7 @@ if ($Version.MajorVersion -ne 5 -or $Version.MinorVersion -ne 6) { throw 'Use UE
 [void][IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot 'Content'))
 Write-Host "Building StellarShipEditor against $EngineRoot"
 Invoke-KestrelTool $Build @('StellarShipEditor','Win64','Development',"-Project=$Project",'-WaitMutex','-NoHotReloadFromIDE')
-$fingerprint = ((Get-FileHash -LiteralPath $Assembly).Hash + (Get-FileHash -LiteralPath $Manifest).Hash)
+$fingerprint = ((Get-FileHash -LiteralPath $Assembly).Hash + (Get-FileHash -LiteralPath $Manifest).Hash + (Get-FileHash -LiteralPath $Optimized).Hash)
 if ($Reimport -or !(Test-Path $World) -or !(Test-Path $Stamp) -or (Get-Content $Stamp -Raw).Trim() -ne $fingerprint) {
     if (Test-Path $Ready) { Remove-Item -LiteralPath $Ready }
     if (Test-Path $Stamp) { Remove-Item -LiteralPath $Stamp }
@@ -101,6 +113,8 @@ if ($Action -eq 'Play') {
     $launch += " -game -KestrelProfile=$DisplayProfile -KestrelMaxFPS=$MaxFPS"
     if ($Windowed) { $launch += ' -windowed -ResX=1600 -ResY=900' }
     else { $launch += ' -fullscreen' }
+    if ($NoCache) { $launch += " -KestrelNoCache" }
+    if ($NoVista) { $launch += " -KestrelNoVista" }
     if ($Stats) { $launch += ' -KestrelStats -ExecCmds="stat unit"' }
 }
 Start-Process -FilePath $Editor -ArgumentList $launch

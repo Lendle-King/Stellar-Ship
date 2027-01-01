@@ -1,0 +1,555 @@
+{
+  "AirlockTypeMint": {
+    "source": "Mint",
+    "single": false,
+    "grain": false,
+    "triangles": 466,
+    "low": [
+      -348.5,
+      -25.809,
+      230.801
+    ],
+    "high": [
+      -348.5,
+      25.737,
+      234.651
+    ],
+    "vista": false
+  },
+  "AirlockTypePearl": {
+    "source": "Pearl",
+    "single": false,
+    "grain": false,
+    "triangles": 460,
+    "low": [
+      -343.0,
+      -156.037,
+      186.74
+    ],
+    "high": [
+      -343.0,
+      155.848,
+      189.82
+    ],
+    "vista": false
+  },
+  "AirlockTypeInk": {
+    "source": "Ink",
+    "single": false,
+    "grain": false,
+    "triangles": 1584,
+    "low": [
+      -330.1,
+      -200.403,
+      12.088
+    ],
+    "high": [
+      -330.1,
+      200.288,
+      117.008
+    ],
+    "vista": false
+  },
+  "AirlockBody0": {
+    "source": "Airlock",
+    "single": true,
+    "grain": true,
+    "triangles": 25397,
+    "low": [
+      -369.95,
+      -61.5,
+      -19.8
+    ],
+    "high": [
+      -238.435,
+      226.0,
+      275.15
+    ],
+    "vista": false
+  },
+  "AirlockBody1": {
+    "source": "Airlock",
+    "single": true,
+    "grain": true,
+    "triangles": 24206,
+    "low": [
+      -369.95,
+      -226.0,
+      -19.8
+    ],
+    "high": [
+      -238.435,
+      61.5,
+      275.15
+    ],
+    "vista": false
+  },
+  "BerthTypeInk": {
+    "source": "Ink",
+    "single": false,
+    "grain": false,
+    "triangles": 862,
+    "low": [
+      -191.004,
+      -139.399,
+      91.5
+    ],
+    "high": [
+      12.107,
+      -112.5,
+      213.651
+    ],
+    "vista": false
+  },
+  "BerthTypeWarm": {
+    "source": "Warm",
+    "single": false,
+    "grain": false,
+    "triangles": 469,
+    "low": [
+      -63.616,
+      -200.3,
+      116.649
+    ],
+    "high": [
+      -54.381,
+      -200.3,
+      119.029
+    ],
+    "vista": false
+  },
+  "BerthBody0": {
+    "source": "Berth",
+    "single": true,
+    "grain": true,
+    "triangles": 14397,
+    "low": [
+      -202.8,
+      -236.001,
+      0.299
+    ],
+    "high": [
+      67.0,
+      -108.65,
+      277.278
+    ],
+    "vista": false
+  },
+  "BerthBody1": {
+    "source": "Berth",
+    "single": true,
+    "grain": true,
+    "triangles": 25748,
+    "low": [
+      -199.8,
+      -236.75,
+      0.299
+    ],
+    "high": [
+      72.5,
+      -108.65,
+      277.278
+    ],
+    "vista": false
+  },
+  "BerthThin0": {
+    "source": "Berth",
+    "single": false,
+    "grain": false,
+    "triangles": 60,
+    "low": [
+      -25.685,
+      -201.6,
+      105.598
+    ],
+    "high": [
+      12.585,
+      -201.0,
+      127.0
+    ],
+    "vista": false
+  },
+  "ConsoleBody0": {
+    "source": "Console",
+    "single": true,
+    "grain": true,
+    "triangles": 18083,
+    "low": [
+      -230.1,
+      28.57,
+      0.0
+    ],
+    "high": [
+      55.25,
+      231.3,
+      213.783
+    ],
+    "vista": false
+  },
+  "ConsoleThin0": {
+    "source": "Console",
+    "single": false,
+    "grain": false,
+    "triangles": 120,
+    "low": [
+      -192.605,
+      31.814,
+      32.004
+    ],
+    "high": [
+      -155.566,
+      75.324,
+      70.555
+    ],
+    "vista": false
+  },
+  "DetailsTypeInk": {
+    "source": "Ink",
+    "single": false,
+    "grain": false,
+    "triangles": 484,
+    "low": [
+      49.0,
+      151.764,
+      229.535
+    ],
+    "high": [
+      49.0,
+      187.618,
+      231.495
+    ],
+    "vista": false
+  },
+  "DetailsBody0": {
+    "source": "Details",
+    "single": true,
+    "grain": false,
+    "triangles": 14862,
+    "low": [
+      -207.25,
+      106.3,
+      77.05
+    ],
+    "high": [
+      -97.1,
+      225.5,
+      165.7
+    ],
+    "vista": false
+  },
+  "DetailsBody1": {
+    "source": "Details",
+    "single": true,
+    "grain": false,
+    "triangles": 47628,
+    "low": [
+      -129.062,
+      114.42,
+      77.0
+    ],
+    "high": [
+      47.85,
+      225.2,
+      221.05
+    ],
+    "vista": false
+  },
+  "DetailsThin0": {
+    "source": "Details",
+    "single": false,
+    "grain": false,
+    "triangles": 4270,
+    "low": [
+      -204.775,
+      107.0,
+      78.326
+    ],
+    "high": [
+      -105.98,
+      215.454,
+      148.846
+    ],
+    "vista": false
+  },
+  "DetailsThin1": {
+    "source": "Details",
+    "single": false,
+    "grain": false,
+    "triangles": 27324,
+    "low": [
+      -127.641,
+      126.747,
+      81.421
+    ],
+    "high": [
+      22.062,
+      215.881,
+      224.686
+    ],
+    "vista": false
+  },
+  "FabricThin0": {
+    "source": "Fabric",
+    "single": false,
+    "grain": false,
+    "triangles": 33248,
+    "low": [
+      -215.343,
+      -200.522,
+      44.0
+    ],
+    "high": [
+      -123.177,
+      -108.053,
+      185.436
+    ],
+    "vista": false
+  },
+  "FabricThin1": {
+    "source": "Fabric",
+    "single": false,
+    "grain": false,
+    "triangles": 66292,
+    "low": [
+      -124.818,
+      -200.841,
+      60.853
+    ],
+    "high": [
+      13.412,
+      -108.136,
+      92.119
+    ],
+    "vista": false
+  },
+  "LoungeTypeInk": {
+    "source": "Ink",
+    "single": false,
+    "grain": false,
+    "triangles": 1445,
+    "low": [
+      204.5,
+      -143.338,
+      30.044
+    ],
+    "high": [
+      204.5,
+      184.498,
+      31.304
+    ],
+    "vista": false
+  },
+  "LoungeThin0": {
+    "source": "Lounge",
+    "single": false,
+    "grain": false,
+    "triangles": 20234,
+    "low": [
+      -203.557,
+      -199.526,
+      -0.45
+    ],
+    "high": [
+      296.6,
+      236.85,
+      252.4
+    ],
+    "vista": false
+  },
+  "LoungeThin1": {
+    "source": "Lounge",
+    "single": false,
+    "grain": false,
+    "triangles": 45546,
+    "low": [
+      124.6,
+      -236.85,
+      -0.45
+    ],
+    "high": [
+      296.6,
+      199.526,
+      252.4
+    ],
+    "vista": false
+  },
+  "Orbit": {
+    "low": [
+      1656.504,
+      -11967.443,
+      -7603.72
+    ],
+    "high": [
+      14399.979,
+      13533.757,
+      1208.708
+    ],
+    "triangles": 33408,
+    "pixels": [
+      2816,
+      1024
+    ],
+    "source": "Orbit",
+    "single": false,
+    "grain": false,
+    "vista": true
+  },
+  "PortalTypePearl": {
+    "source": "Pearl",
+    "single": false,
+    "grain": false,
+    "triangles": 677,
+    "low": [
+      32.0,
+      -15.657,
+      180.029
+    ],
+    "high": [
+      35.9,
+      130.43,
+      265.047
+    ],
+    "vista": false
+  },
+  "PortalBody0": {
+    "source": "Portal",
+    "single": true,
+    "grain": true,
+    "triangles": 28025,
+    "low": [
+      23.6,
+      -229.4,
+      -15.0
+    ],
+    "high": [
+      321.92,
+      230.0,
+      288.743
+    ],
+    "vista": false
+  },
+  "PortalBody1": {
+    "source": "Portal",
+    "single": true,
+    "grain": true,
+    "triangles": 25685,
+    "low": [
+      23.6,
+      -230.0,
+      -15.0
+    ],
+    "high": [
+      321.92,
+      229.4,
+      288.743
+    ],
+    "vista": false
+  },
+  "PortalThin0": {
+    "source": "Portal",
+    "single": false,
+    "grain": false,
+    "triangles": 2560,
+    "low": [
+      20.073,
+      -211.869,
+      103.665
+    ],
+    "high": [
+      164.2,
+      211.869,
+      196.149
+    ],
+    "vista": false
+  },
+  "Screen": {
+    "low": [
+      -90.613,
+      139.936,
+      99.4
+    ],
+    "high": [
+      7.38,
+      167.141,
+      148.0
+    ],
+    "triangles": 2,
+    "pixels": [
+      1024,
+      488
+    ],
+    "source": "Screen",
+    "single": false,
+    "grain": false,
+    "vista": false
+  },
+  "ShellBody0": {
+    "source": "Shell",
+    "single": true,
+    "grain": true,
+    "triangles": 16367,
+    "low": [
+      -384.92,
+      -240.92,
+      -3.0
+    ],
+    "high": [
+      48.5,
+      240.92,
+      302.431
+    ],
+    "vista": false
+  },
+  "ShellBody1": {
+    "source": "Shell",
+    "single": true,
+    "grain": true,
+    "triangles": 24686,
+    "low": [
+      -384.4,
+      -240.92,
+      -3.0
+    ],
+    "high": [
+      324.4,
+      240.92,
+      302.538
+    ],
+    "vista": false
+  },
+  "ShellBody2": {
+    "source": "Shell",
+    "single": true,
+    "grain": true,
+    "triangles": 20795,
+    "low": [
+      -384.4,
+      -240.92,
+      -3.0
+    ],
+    "high": [
+      324.92,
+      240.92,
+      285.6
+    ],
+    "vista": false
+  },
+  "Stars": {
+    "low": [
+      42000.0,
+      -38597.883,
+      -2662.309
+    ],
+    "high": [
+      42000.0,
+      38888.367,
+      22612.244
+    ],
+    "triangles": 1270,
+    "pixels": null,
+    "source": "Stars",
+    "single": false,
+    "grain": false,
+    "vista": true
+  }
+}

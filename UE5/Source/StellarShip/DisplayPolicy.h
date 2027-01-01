@@ -42,13 +42,14 @@ struct Pacing
         IdleTime = CameraMoving || !Foreground ? 0.0 : IdleTime + Elapsed;
         if (!Foreground)
             return 8;
+        if (Quality == Profile::Native)
+            return 60;
         if (Terminal)
             return 15;
         const bool Idle = IdleTime >= 1.5;
         switch (Quality)
         {
         case Profile::Eco:    return Idle ? 12 : 30;
-        case Profile::Native: return Idle ? 24 : 60;
         default:              return Idle ? 18 : 45;
         }
     }

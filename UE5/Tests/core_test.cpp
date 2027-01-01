@@ -1,3 +1,5 @@
+#include "../Source/StellarShip/CachePolicy.h"
+#include "../Source/StellarShip/Route.h"
 #include "../Source/StellarShip/DisplayPolicy.h"
 #include "../Source/StellarShip/HabitatCore.h"
 #include <cassert>
@@ -99,16 +101,47 @@ int main()
     assert(Rate.Step(Balanced, .05, true, true, false) == 45);
     assert(Rate.Step(Eco, .02, true, true, false) == 30);
     assert(Rate.Step(Eco, 2, true, false, false) == 12);
-    assert(Rate.Step(Native, 2, true, false, false) == 24);
+    assert(Rate.Step(Native, 2, true, false, false) == 60);
     assert(Rate.Step(Native, .03, true, true, false) == 60);
     assert(Rate.Step(Balanced, .1, true, false, true) == 15);
     assert(Rate.Step(Balanced, .1, false, true, true) == 8);
     assert(Rate.Step(Balanced, .125, true, false, false) == 45);
+    assert(Rate.Step(Native, 10, true, false, true) == 60);
+    assert(Rate.Step(Native, 10, false, false, true) == 8);
+    CachePolicy Cache;
+    auto Step = [&](bool Allowed, unsigned Ready, unsigned Revision = 1, int Width = 1920) {
+        return Cache.Step(Allowed, .2, Width, 1080, Revision, Ready);
+    };
+    assert(Step(true,0)==Draw::Live && Step(true,0)==Draw::Live);
+    assert(Step(true,0)==Draw::Capture && Step(true,0)==Draw::Live);
+    assert(Step(true,1)==Draw::Reuse && Step(false,1)==Draw::Live);
+    assert(Step(true,1)==Draw::Live && Step(true,1)==Draw::Capture);
+    assert(Step(true,1)==Draw::Live && Step(true,2)==Draw::Reuse);
+    assert(Step(true,2,2)==Draw::Live && Step(true,2,2)==Draw::Live);
+    assert(Step(true,2,2)==Draw::Capture && Step(true,3,2)==Draw::Reuse);
+    assert(Step(true,3,2,2560)==Draw::Live && Step(true,3,2,0)==Draw::Live);
+    assert(Vista(false,true,2,2,72,1920,1080));
+    assert(Vista(true,true,-3,2,72,1440,1080));
+    assert(!Vista(false,true,3,2,72,1920,1080));
+    assert(!Vista(true,true,6,1,72,1920,1080));
+    assert(!Vista(true,false,0,0,72,1920,1080));
+    assert(!Vista(true,true,0,0,73,1920,1080));
+    assert(!Vista(true,true,0,0,72,1080,1920));
+    int Phases[7]{};
+    for (int Frame=0; Frame<Route::End; ++Frame)
+    {
+        const int Phase = Route::Apply(Pilot,Frame);
+        ++Phases[Phase];
+        assert(Walkable(Pilot.Foot));
+        if (Phase>=5)
+            assert(Vista(false,true,Pilot.Heading,Pilot.Elevation,72,1920,1080));
+    }
+    for (int I=1; I<=6; ++I) assert(Phases[I]==Route::Samples);
     Focus Background;
     Background.Toggle();
     int Minutes = 0;
     for (int Frame = 0; Frame < 8 * 1500; ++Frame)
         Minutes += Background.Tick(1.0 / Rate.Step(Eco, .125, false, false, false));
     assert(Minutes == 25 && Background.Remaining == 0);
-    std::cout << "PASS: display policy, desk, bench, orbit, terminal, movement, 15000 sweeps, timer, history\n";
+    std::cout << "PASS: cache, vista, route, display policy, desk, bench, orbit, terminal, movement, 15000 sweeps, timer, history\n";
 }

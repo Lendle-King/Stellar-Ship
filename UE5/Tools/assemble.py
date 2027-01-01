@@ -7,7 +7,8 @@ import unreal as ue
 
 PROJECT = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir()))
 SRC = PROJECT / "Payload"
-ROOT = "/Game/Generated"
+OPT = PROJECT / "Optimized"
+ROOT = "/Game/Optimized"
 MAP = ROOT + "/Habitat"
 assets = ue.AssetToolsHelpers.get_asset_tools()
 lib = ue.EditorAssetLibrary
@@ -49,27 +50,30 @@ def import_one(path, kind, folder, options=None):
     return found[0]
 
 
-def material(key):
-    label = "M_" + key
-    mpath = ROOT + "/Surface/" + label
-    if lib.does_asset_exist(mpath):
-        mat = lib.load_asset(mpath)
-        mel.delete_all_material_expressions(mat)
-    else:
-        mat = assets.create_asset(
-            label, ROOT + "/Surface", ue.Material, ue.MaterialFactoryNew()
-        )
-    require(mat, "Could not create " + label)
-    props(mat, shading_model=ue.MaterialShadingModel.MSM_UNLIT, two_sided=True)
+inks = dict(
+    Stars=(1.8, 2.2, 3),
+    Warm=(1.0, 0.52, 0.18),
+    Ink=(0.008, 0.013, 0.02),
+    Pearl=(0.77, 0.83, 0.83),
+    Mint=(0.29, 0.89, 0.72),
+)
+textures = {}
+materials = {}
 
-    def node(cls, x, y=0):
-        return mel.create_material_expression(mat, cls, x, y)
 
-    if key == "Stars":
-        output = props(
-            node(ue.MaterialExpressionConstant3Vector, -300),
-            constant=ue.LinearColor(1.8, 2.2, 3, 1),
+def sample(key):
+    if key in textures:
+        return textures[key]
+    if key == "Finish":
+        tex = import_one(OPT / "Finish.png", ue.Texture2D, "Light")
+        props(
+            tex,
+            srgb=True,
+            compression_settings=ue.TextureCompressionSettings.TC_DEFAULT,
+            address_x=ue.TextureAddress.TA_WRAP,
+            address_y=ue.TextureAddress.TA_WRAP,
         )
+        require(lib.save_loaded_asset(tex, False), "Cannot save detail tile")
     else:
         tex = import_one(SRC / (key + ".png"), ue.Texture2D, "Light")
         # Avoid accidental normal-map detection on the blue Earth.
@@ -87,11 +91,64 @@ def material(key):
                 mip_gen_settings=ue.TextureMipGenSettings.TMGS_NO_MIPMAPS,
             )
         require(lib.save_loaded_asset(tex, False), "Cannot save " + key + " atlas")
+    textures[key] = tex
+    return tex
+
+
+def material(meta):
+    key = meta["source"]
+    label = "M_" + key + ("_Body" if meta["single"] else "_Thin")
+    if label in materials:
+        return materials[label]
+    mpath = ROOT + "/Surface/" + label
+    if lib.does_asset_exist(mpath):
+        mat = lib.load_asset(mpath)
+        mel.delete_all_material_expressions(mat)
+    else:
+        mat = assets.create_asset(
+            label, ROOT + "/Surface", ue.Material, ue.MaterialFactoryNew()
+        )
+    require(mat, "Could not create " + label)
+    props(
+        mat,
+        shading_model=ue.MaterialShadingModel.MSM_UNLIT,
+        two_sided=not meta["single"],
+    )
+
+    def node(cls, x, y=0):
+        return mel.create_material_expression(mat, cls, x, y)
+
+    if key in inks:
+        output = props(
+            node(ue.MaterialExpressionConstant3Vector, -300),
+            constant=ue.LinearColor(*inks[key], 1),
+        )
+    else:
+        tex = sample(key)
         output = props(
             node(ue.MaterialExpressionTextureSampleParameter2D, -600),
             texture=tex,
             parameter_name=ue.Name("ScreenFeed" if key == "Screen" else "Radiance"),
         )
+        if meta["grain"]:
+            # Baked radiance on UV0, repeated physical finish on UV1.
+            tile = props(
+                node(ue.MaterialExpressionTextureSample, -890, 320),
+                texture=sample("Finish"),
+                const_coordinate=1,
+            )
+            gain = props(node(ue.MaterialExpressionMultiply, -620, 320), const_b=2.0)
+            mix = node(ue.MaterialExpressionMultiply, -300)
+            for start, end, pin in [
+                (tile, gain, "A"),
+                (gain, mix, "B"),
+                (output, mix, "A"),
+            ]:
+                require(
+                    mel.connect_material_expressions(start, "", end, pin),
+                    label + " " + pin,
+                )
+            output = mix
         if key == "Orbit":
             mul = props(node(ue.MaterialExpressionMultiply, -300), const_b=2.7)
             require(
@@ -107,6 +164,7 @@ def material(key):
     )
     mel.recompile_material(mat)
     require(lib.save_loaded_asset(mat, False), "Cannot save " + label)
+    materials[label] = mat
     return mat
 
 
@@ -134,7 +192,8 @@ def geometry(key, meta):
         remove_degenerates=True,
         normal_import_method=ue.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS,
     )
-    mesh = import_one(SRC / (key + ".fbx"), ue.StaticMesh, "Geometry", ui)
+    folder = SRC if key in ("Screen", "Stars", "Orbit") else OPT
+    mesh = import_one(folder / (key + ".fbx"), ue.StaticMesh, "Geometry", ui)
     bbox = mesh.get_bounding_box()
     for field, expected in (("min", meta["low"]), ("max", meta["high"])):
         vec = bbox.get_editor_property(field)
@@ -144,12 +203,36 @@ def geometry(key, meta):
             f"{key} {field}: expected cm {expected}, got {actual}. Check legacy FBX import axes.",
         )
     require(mesh.get_num_triangles(0) > 0, key + " has no triangles")
+    if meta["grain"]:
+        require(
+            ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem).get_num_uv_channels(
+                mesh, 0
+            )
+            >= 2,
+            key + " missing finish UV",
+        )
+    if meta["triangles"] >= 10000 and key != "Orbit":
+        # Keep original triangles near the viewer. Tiny vector signs never reduce.
+        editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
+        settings = ue.StaticMeshReductionOptions(
+            False,
+            [
+                ue.StaticMeshReductionSettings(1.0, 1.0),
+                ue.StaticMeshReductionSettings(0.65, 0.52),
+                ue.StaticMeshReductionSettings(0.35, 0.24),
+            ],
+        )
+        editor.set_lods(mesh, settings)
+        require(mesh.get_num_lods() == 3, key + " LOD generation failed")
+        ue.log(
+            f"KESTREL {key} LOD triangles {[mesh.get_num_triangles(i) for i in range(3)]}"
+        )
     return mesh
 
 
 def generate():
-    layout = json.loads((SRC / "layout.json").read_text(encoding="utf8"))
-    require(len(layout) == 11 and "Screen" in layout, "Incomplete payload")
+    layout = json.loads((OPT / "layout.json").read_text(encoding="utf8"))
+    require(len(layout) == 32 and "Screen" in layout, "Incomplete payload")
     for folder in ["Geometry", "Light", "Surface"]:
         if not lib.does_directory_exist(ROOT + "/" + folder):
             lib.make_directory(ROOT + "/" + folder)
@@ -157,11 +240,11 @@ def generate():
     for key, meta in layout.items():
         ue.log("KESTREL importing " + key)
         obj = geometry(key, meta)
-        mat = material(key)
+        mat = material(meta)
         obj.set_material(0, mat)
         require(lib.save_loaded_asset(obj, False), "Cannot save mesh " + key)
         meshes.append((key, obj, mat))
-    if (PROJECT / "Content" / "Generated" / "Habitat.umap").is_file():
+    if (PROJECT / "Content" / "Optimized" / "Habitat.umap").is_file():
         require(levels.load_level(MAP), "Cannot open generated level")
         for actor in actors.get_all_level_actors():
             if ue.Name("KS_Auto") in actor.tags:
@@ -172,7 +255,10 @@ def generate():
         actor = actors.spawn_actor_from_object(obj, ue.Vector(0, 0, 0))
         require(actor, "Spawn failed " + key)
         actor.set_actor_label("KS_" + key)
-        props(actor, tags=[ue.Name("KS_Auto"), ue.Name("KS_" + key)])
+        tags = [ue.Name("KS_Auto"), ue.Name("KS_" + key)]
+        if not layout[key]["vista"]:
+            tags.append(ue.Name("KS_Interior"))
+        props(actor, tags=tags)
         comp = actor.get_component_by_class(ue.StaticMeshComponent)
         comp.set_material(0, mat)
         comp.set_collision_enabled(ue.CollisionEnabled.NO_COLLISION)
@@ -185,11 +271,11 @@ def generate():
     props(spawn, tags=[ue.Name("KS_Auto")])
     require(levels.save_current_level(), "Level save failed")
     require(
-        (PROJECT / "Content" / "Generated" / "Habitat.umap").is_file(),
+        (PROJECT / "Content" / "Optimized" / "Habitat.umap").is_file(),
         "Map file missing",
     )
     (PROJECT / "Saved" / "Kestrel.ready").write_text(
-        "11 mesh sections\n", encoding="utf8"
+        "32 mesh sections\n", encoding="utf8"
     )
     ue.log("KESTREL_IMPORT_PASS")
 

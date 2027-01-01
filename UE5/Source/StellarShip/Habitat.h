@@ -9,6 +9,8 @@
 #include "DisplayPolicy.h"
 #include "Habitat.generated.h"
 
+struct FKestrelPanel;
+class SWidget;
 class UCanvas;
 class UCameraComponent;
 class UCanvasRenderTarget2D;
@@ -43,7 +45,9 @@ public:
     bool bConfirmExit = false;
     bool bZoom = false;
     FString DisplayStatus() const;
-    void Dashboard(UCanvas* Surface, float Left, float Top, float Scale) const;
+    void DrawOverlay(const FKestrelPanel& Surface, float W, float H) const;
+    bool CanCache() const { return bCacheAllowed && Overlay.IsValid(); }
+    uint32 SceneRevision = 0;
 
 private:
     UPROPERTY(VisibleAnywhere)
@@ -55,6 +59,19 @@ private:
     UFUNCTION()
     void PaintScreen(UCanvas* Surface, int32 PixelWidth, int32 PixelHeight);
 
+    void Dashboard(const FKestrelPanel& P) const;
+    void InstallOverlay();
+    void UpdateVista(bool bAtEye, float Fov, int32 Width, int32 Height);
+    TSharedPtr<SWidget> Overlay;
+    TArray<TWeakObjectPtr<AActor>> Interior;
+    bool bVista = false;
+    bool bCacheAllowed = false;
+    bool bNoCache = false;
+    bool bNoVista = false;
+    bool bBenchmark = false;
+    int32 BenchFrame = 0;
+    bool bLastReuse = false;
+    double Warmup = 0;
     void Use();
     void Seat();
     void Leave();
@@ -75,7 +92,7 @@ private:
     void AdjustMinutes(int32 Index, int32 Delta);
     void AttachScreen();
 
-    Kestrel::Profile Quality = Kestrel::Profile::Balanced;
+    Kestrel::Profile Quality = Kestrel::Profile::Native;
     Kestrel::Pacing Pacing;
     int32 UserLimit = 60;
     bool bShowStats = false;
@@ -96,14 +113,6 @@ private:
     float Blend = 0;
     FVector StartEye = FVector::ZeroVector;
     FRotator StartLook = FRotator::ZeroRotator;
-};
-
-UCLASS()
-class STELLARSHIP_API AHabitatHUD : public AHUD
-{
-    GENERATED_BODY()
-public:
-    virtual void DrawHUD() override;
 };
 
 UCLASS()

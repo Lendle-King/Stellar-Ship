@@ -1,4 +1,12 @@
 #include "Habitat.h"
+#include "KestrelViewport.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Rendering/DrawElements.h"
+#include "Rendering/SlateRenderer.h"
+#include "Widgets/SLeafWidget.h"
+#include "Route.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 #include "Camera/CameraComponent.h"
 #include "CanvasItem.h"
 #include "Components/InputComponent.h"
@@ -23,6 +31,10 @@
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
 #include "Styling/CoreStyle.h"
+
+#if CSV_PROFILER
+CSV_DEFINE_CATEGORY(Kestrel, true);
+#endif
 
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, StellarShip, "StellarShip");
 
@@ -52,7 +64,7 @@ FString Countdown(double Remaining)
 AHabitatGameMode::AHabitatGameMode()
 {
     DefaultPawnClass = AHabitatPawn::StaticClass();
-    HUDClass = AHabitatHUD::StaticClass();
+    HUDClass = AHUD::StaticClass();
 }
 
 AHabitatPawn::AHabitatPawn()
@@ -78,6 +90,9 @@ void AHabitatPawn::BeginPlay()
     Super::BeginPlay();
     SetActorLocationAndRotation(FVector(-294, 0, 151), FRotator(-5, 0, 0));
     bSmoke = FParse::Param(FCommandLine::Get(), TEXT("KestrelSmoke"));
+    bBenchmark = FParse::Param(FCommandLine::Get(), TEXT("KestrelBench"));
+    bNoCache = FParse::Param(FCommandLine::Get(), TEXT("KestrelNoCache"));
+    bNoVista = FParse::Param(FCommandLine::Get(), TEXT("KestrelNoVista"));
     // Never change the shared editor's frame limit or viewport resolution in PIE.
     bManageDisplay = !bSmoke && GEngine && GetWorld()->WorldType == EWorldType::Game;
     if (bManageDisplay)
@@ -88,13 +103,15 @@ void AHabitatPawn::BeginPlay()
         FParse::Value(FCommandLine::Get(), TEXT("KestrelMaxFPS="), UserLimit);
         FString Requested;
         FParse::Value(FCommandLine::Get(), TEXT("KestrelProfile="), Requested);
-        if (Requested.Equals(TEXT("Eco"), ESearchCase::IgnoreCase))
+        if (Requested.Equals(TEXT("Balanced"), ESearchCase::IgnoreCase))
+            Quality = Kestrel::Profile::Balanced;
+        else if (Requested.Equals(TEXT("Eco"), ESearchCase::IgnoreCase))
             Quality = Kestrel::Profile::Eco;
         else if (Requested.Equals(TEXT("Native"), ESearchCase::IgnoreCase))
             Quality = Kestrel::Profile::Native;
         bShowStats = FParse::Param(FCommandLine::Get(), TEXT("KestrelStats"));
     }
-    if (!bSmoke && UGameplayStatics::DoesSaveGameExist(Slot, 0))
+    if (!bSmoke && !bBenchmark && UGameplayStatics::DoesSaveGameExist(Slot, 0))
         Logbook = Cast<UHabitatLog>(UGameplayStatics::LoadGameFromSlot(Slot, 0));
     if (!Logbook || Logbook->Minutes.Num() != 5 || Logbook->History.Num() != 14)
     {
@@ -105,10 +122,18 @@ void AHabitatPawn::BeginPlay()
     }
     NewDay();
     AttachScreen();
+    InstallOverlay();
 }
 
 void AHabitatPawn::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    UpdateVista(false, 0, 0, 0);
+    if (Overlay.IsValid())
+    {
+        if (UGameViewportClient* View = GetWorld()->GetGameViewport())
+            View->RemoveViewportWidgetContent(Overlay.ToSharedRef());
+        Overlay.Reset();
+    }
     if (bManageDisplay)
     {
         if (GEngine && AppliedLimit > 0 && GEngine->GetMaxFPS() == AppliedLimit)
@@ -124,14 +149,19 @@ void AHabitatPawn::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void AHabitatPawn::CycleProfile()
 {
+    if (Overlay.IsValid())
+        Overlay->Invalidate(EInvalidateWidgetReason::Paint);
     if (!bManageDisplay)
         return;
+    ++SceneRevision;
     Quality = Kestrel::NextProfile(Quality);
     StatusDuration = 2.5f;
 }
 
 void AHabitatPawn::ToggleStats()
 {
+    if (Overlay.IsValid())
+        Overlay->Invalidate(EInvalidateWidgetReason::Paint);
     bShowStats = !bShowStats;
     StatusDuration = 0;
 }
@@ -140,6 +170,7 @@ void AHabitatPawn::UpdateDisplay(APlayerController* PC, float DeltaSeconds, bool
 {
     if (!bManageDisplay || !GEngine)
         return;
+    Warmup += DeltaSeconds;
     StatsTime += DeltaSeconds;
     ++StatsFrames;
     if (StatsTime >= .5f)
@@ -160,15 +191,33 @@ void AHabitatPawn::UpdateDisplay(APlayerController* PC, float DeltaSeconds, bool
     }
     int32 Width = 0, Height = 0;
     PC->GetViewportSize(Width, Height);
+    bCacheAllowed = !bNoCache && bForeground && !bMoving && Blend <= 0 && Warmup > 3 &&
+                    Width > 0 && Height > 0;
     if (Width <= 0 || Height <= 0)
         return;
+    UpdateVista(Blend <= 0 && Cabin.State == Mode::Orbit && GetActorLocation().Equals(FVector(238, 0, 142), .01),
+                Lens->FieldOfView, Width, Height);
     const float Percent = Kestrel::ScenePercent(Quality, Width, Height, bTerminal);
     if (Percent != AppliedPercent)
     {
         if (IConsoleVariable* Scale = SceneScale())
             Scale->Set(Percent, ECVF_SetByGameSetting);
         AppliedPercent = Percent;
+        ++SceneRevision;
     }
+}
+
+void AHabitatPawn::UpdateVista(bool bAtEye, float Fov, int32 Width, int32 Height)
+{
+    const bool Active = !bNoVista && Kestrel::Vista(bVista, bAtEye, Cabin.Heading,
+        Cabin.Elevation, Fov, Width, Height);
+    if (Active == bVista)
+        return;
+    bVista = Active;
+    ++SceneRevision;
+    for (auto& Weak : Interior)
+        if (AActor* Actor = Weak.Get())
+            Actor->SetActorHiddenInGame(Active);
 }
 
 FString AHabitatPawn::DisplayStatus() const
@@ -178,8 +227,10 @@ FString AHabitatPawn::DisplayStatus() const
     const TCHAR* Name = Quality == Kestrel::Profile::Balanced ? TEXT("BALANCED") :
                         Quality == Kestrel::Profile::Eco ? TEXT("ECO") : TEXT("NATIVE");
     const IConsoleVariable* Scale = SceneScale();
-    return FString::Printf(TEXT("V   %s     /     3D %.0f%%     /     %d FPS     /     CAP %.0f"),
-                           Name, Scale ? Scale->GetFloat() : 0.f, MeasuredFPS, GEngine->GetMaxFPS());
+    const auto* View = Cast<UKestrelViewport>(GetWorld()->GetGameViewport());
+    const TCHAR* Pass = View && View->IsReusing() ? TEXT("CACHE") : bVista ? TEXT("VISTA") : TEXT("LIVE");
+    return FString::Printf(TEXT("%s   %s     /     3D %.0f%%     /     %d FPS     /     CAP %.0f"),
+                           Pass, Name, Scale ? Scale->GetFloat() : 0.f, MeasuredFPS, GEngine->GetMaxFPS());
 }
 
 void AHabitatPawn::AttachScreen()
@@ -192,6 +243,8 @@ void AHabitatPawn::AttachScreen()
         if (!It->ActorHasTag(TEXT("KS_Auto")) || !Part || !Part->GetStaticMesh() || !Part->GetMaterial(0))
             continue;
         ++Sections;
+        if (It->ActorHasTag(TEXT("KS_Interior")))
+            Interior.Add(TWeakObjectPtr<AActor>(*It));
         // This single room has only eight streamable, baked atlases. Keep close-up
         // detail available without disabling streaming for unrelated UE assets.
         if (bManageDisplay)
@@ -210,9 +263,9 @@ void AHabitatPawn::AttachScreen()
             ScreenMat->SetTextureParameterValue(TEXT("ScreenFeed"), Monitor);
         }
     }
-    if (Sections != 11 || !Monitor)
+    if (Sections != 32 || Interior.Num() != 30 || !Monitor)
         UE_LOG(LogTemp, Error,
-               TEXT("Kestrel: expected 11 imported meshes and the terminal; run Deploy.ps1 Prepare."));
+               TEXT("Kestrel: expected 32 imported meshes and the terminal; run Deploy.ps1 Prepare."));
     if (bSmoke)
     {
         // Exercise the live travel/seat state and a screen refresh without writing a save slot.
@@ -231,7 +284,9 @@ void AHabitatPawn::AttachScreen()
         Cabin.Use(false);
         bFlow = bFlow && Cabin.State == Mode::Orbit;
         Cabin = Kestrel::Cabin{};
-        const bool bReady = bFlow && Sections == 11 && bScreenPainted && ScreenMat &&
+        const bool bReady = bFlow && Sections == 32 && Interior.Num() == 30 &&
+                            Cast<UKestrelViewport>(GetWorld()->GetGameViewport()) &&
+                            bScreenPainted && ScreenMat &&
                             ScreenMat->K2_GetTextureParameterValue(TEXT("ScreenFeed")) == Monitor.Get();
         const FString Report = bReady ? TEXT("KESTREL_RUNTIME_PASS") : TEXT("KESTREL_RUNTIME_FAIL");
         FFileHelper::SaveStringToFile(Report, *(FPaths::ProjectSavedDir() / TEXT("Kestrel.smoke")));
@@ -242,6 +297,8 @@ void AHabitatPawn::AttachScreen()
 void AHabitatPawn::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
+    if (bBenchmark || FParse::Param(FCommandLine::Get(), TEXT("KestrelBench")))
+        return;
     Input->BindKey(EKeys::V, IE_Pressed, this, &AHabitatPawn::CycleProfile);
     Input->BindKey(EKeys::P, IE_Pressed, this, &AHabitatPawn::ToggleStats);
     Input->BindKey(EKeys::E, IE_Pressed, this, &AHabitatPawn::Use);
@@ -298,6 +355,14 @@ void AHabitatPawn::Tick(float DeltaSeconds)
         Cabin.Move(Down(EKeys::W) - Down(EKeys::S), Down(EKeys::D) - Down(EKeys::A),
                    (Down(EKeys::LeftShift) ? 224.0 : 132.0) * FMath::Min(DeltaSeconds, .1f));
     }
+    if (bBenchmark)
+    {
+        const auto* View = Cast<UKestrelViewport>(GetWorld()->GetGameViewport());
+        bLastReuse = View && View->IsReusing();
+        if (Overlay.IsValid() && (BenchFrame % Kestrel::Route::Samples) == Kestrel::Route::Warm)
+            Overlay->Invalidate(EInvalidateWidgetReason::Paint);
+    }
+#include "Measure.inl"
     const Kestrel::Pose Target = Cabin.Eye();
     FVector Pos(Target.X, Target.Y, Target.Z);
     FRotator Rot(Target.Pitch, Target.Yaw, 0);
@@ -309,9 +374,11 @@ void AHabitatPawn::Tick(float DeltaSeconds)
         Rot = FQuat::Slerp(StartLook.Quaternion(), Rot.Quaternion(), A).Rotator();
     }
     const float Fov = bZoom ? 34.f : (Cabin.State == Mode::Orbit ? 72.f : 85.f);
-    const bool bMoving = !Pos.Equals(GetActorLocation(), .001) ||
-                         !Rot.Equals(GetActorRotation(), .001) ||
+    const bool bMoving = !Pos.Equals(GetActorLocation(), .00001) ||
+                         !Rot.Equals(GetActorRotation(), .00001) ||
                          !FMath::IsNearlyEqual(Lens->FieldOfView, Fov, .01f);
+    if (Overlay.IsValid() && (bMoving || bShowStats || StatusDuration > 0))
+        Overlay->Invalidate(EInvalidateWidgetReason::Paint);
     UpdateDisplay(PC, DeltaSeconds, bMoving);
     SetActorLocationAndRotation(Pos, Rot);
     Lens->SetFieldOfView(FMath::FInterpTo(Lens->FieldOfView, Fov, DeltaSeconds, 10.f));
@@ -326,7 +393,7 @@ void AHabitatPawn::NewDay()
 
 void AHabitatPawn::SaveLog()
 {
-    if (!bSmoke)
+    if (!bSmoke && !bBenchmark)
         bWriteFailed = !UGameplayStatics::SaveGameToSlot(Logbook, Slot, 0);
     Refresh();
 }
@@ -338,9 +405,14 @@ void AHabitatPawn::AdjustMinutes(int32 Index, int32 Delta)
 }
 void AHabitatPawn::Refresh()
 {
+    if (Overlay.IsValid())
+        Overlay->Invalidate(EInvalidateWidgetReason::Paint);
     // The editing HUD covers the physical screen. Sync it once on return.
     if (Monitor && Cabin.State != Mode::Terminal)
+    {
+        ++SceneRevision;
         Monitor->FastUpdateResource();
+    }
 }
 
 void AHabitatPawn::SwitchMode(bool bSit)
@@ -367,6 +439,8 @@ void AHabitatPawn::Use()
 }
 void AHabitatPawn::Leave()
 {
+    if (Overlay.IsValid())
+        Overlay->Invalidate(EInvalidateWidgetReason::Paint);
     if (Cabin.State == Mode::Walking)
         bConfirmExit = !bConfirmExit;
     else
@@ -380,6 +454,8 @@ void AHabitatPawn::Confirm()
 }
 void AHabitatPawn::ToggleHints()
 {
+    if (Overlay.IsValid())
+        Overlay->Invalidate(EInvalidateWidgetReason::Paint);
     bShowHints = !bShowHints;
 }
 void AHabitatPawn::Previous()
@@ -426,46 +502,109 @@ const FLinearColor Mint(.31f, .86f, .67f);
 const FLinearColor Grey(.43f, .61f, .64f);
 const FLinearColor Amber(.98f, .57f, .23f);
 
-// The in-world monitor and the large interactive panel share the same layout.
-struct Panel
+} // namespace
+
+// Draw on a physical Canvas or in the viewport's independent Slate overlay.
+struct FKestrelPanel
 {
     UCanvas* Page;
     float Left, Top, S;
+    const FGeometry* Geo = nullptr;
+    FSlateWindowElementList* List = nullptr;
+    int32 Layer = 0;
+
+    FKestrelPanel At(float X, float Y) const
+    {
+        return {Page, Left + S * X, Top + S * Y, S, Geo, List, Layer};
+    }
+    FPaintGeometry Rect(float X, float Y, float W, float H) const
+    {
+        return Geo->ToPaintGeometry(FVector2f(W, H), FSlateLayoutTransform(FVector2f(X, Y)));
+    }
     void Block(float X, float Y, float W, float H, FLinearColor Color) const
     {
         if (W <= 0 || H <= 0)
             return;
+        if (Geo)
+        {
+            FSlateDrawElement::MakeBox(*List, Layer, Rect(Left+S*X, Top+S*Y, S*W, S*H),
+                FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")), ESlateDrawEffect::None, Color);
+            return;
+        }
         Page->K2_DrawTexture(nullptr, FVector2D(Left + S * X, Top + S * Y), FVector2D(S * W, S * H),
                              FVector2D::ZeroVector, FVector2D(1, 1), Color, BLEND_Translucent, 0,
                              FVector2D::ZeroVector);
     }
     void Text(float X, float Y, float Size, const FString& Value, FLinearColor Color, bool Center = false) const
     {
-        // Request glyphs at their final size on each surface, including high-DPI HUDs.
         const float Points = static_cast<float>(Kestrel::FontPoints(S * Size));
         const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle(
             FName(TEXT("Regular")), Points, FFontOutlineSettings());
-        const FVector2D Origin(FMath::RoundToInt(Left + S * X), FMath::RoundToInt(Top + S * Y));
-        FCanvasTextItem Item(Origin, FText::FromString(Value), Font, Color);
+        if (Geo)
+        {
+            float Tx = Left + S*X;
+            if (Center)
+            {
+                const auto Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+                Tx -= .5f * static_cast<float>(Measure->Measure(Value, Font).X);
+            }
+            FSlateDrawElement::MakeText(*List, Layer + 1,
+                Rect(FMath::RoundToFloat(Tx), FMath::RoundToFloat(Top + S*Y), S*1280, S*Size*1.2f),
+                Value, Font, ESlateDrawEffect::None, Color);
+            return;
+        }
+        FCanvasTextItem Item(FVector2D(Left + S*X, Top + S*Y), FText::FromString(Value), Font, Color);
         Item.bCentreX = Center;
         Page->DrawItem(Item);
     }
 };
-} // namespace
+
+class SKestrelOverlay final : public SLeafWidget
+{
+public:
+    SLATE_BEGIN_ARGS(SKestrelOverlay) {}
+    SLATE_END_ARGS()
+    void Construct(const FArguments&, AHabitatPawn* Owner)
+    {
+        Ship = Owner;
+        SetVisibility(EVisibility::HitTestInvisible);
+    }
+    virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
+    virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRect&,
+                          FSlateWindowElementList& List, int32 Layer, const FWidgetStyle&, bool) const override
+    {
+        if (Ship.IsValid())
+        {
+            const auto Size = Geo.GetLocalSize();
+            Ship->DrawOverlay({nullptr, 0, 0, 1, &Geo, &List, Layer}, Size.X, Size.Y);
+        }
+        return Layer + 1;
+    }
+private:
+    TWeakObjectPtr<AHabitatPawn> Ship;
+};
+
+void AHabitatPawn::InstallOverlay()
+{
+    if (UGameViewportClient* View = GetWorld()->GetGameViewport())
+    {
+        Overlay = SNew(SKestrelOverlay, this);
+        View->AddViewportWidgetContent(Overlay.ToSharedRef(), 10);
+    }
+}
 
 void AHabitatPawn::PaintScreen(UCanvas* Surface, int32 PixelWidth, int32 PixelHeight)
 {
     if (!Surface || !Logbook || PixelHeight <= 0)
         return;
-    Dashboard(Surface, 0, 0, PixelWidth / 1280.f);
+    Dashboard({Surface, 0, 0, PixelWidth / 1280.f});
     bScreenPainted = true;
 }
 
-void AHabitatPawn::Dashboard(UCanvas* Surface, float Left, float Top, float Scale) const
+void AHabitatPawn::Dashboard(const FKestrelPanel& P) const
 {
-    if (!Logbook || !Surface)
+    if (!Logbook)
         return;
-    const Panel P{Surface, Left, Top, Scale};
     const bool Editing = Cabin.State == Mode::Terminal;
     P.Block(0, 0, 1280, 612, Ink);
     P.Block(48, 44, 11, 25, Mint);
@@ -517,45 +656,38 @@ void AHabitatPawn::Dashboard(UCanvas* Surface, float Left, float Top, float Scal
         P.Text(55, 550, 22, TEXT("HABITAT   07      /      LOCAL  TIME      /      OFFLINE"), Grey);
 }
 
-void AHabitatHUD::DrawHUD()
+void AHabitatPawn::DrawOverlay(const FKestrelPanel& Surface, float W, float H) const
 {
-    Super::DrawHUD();
-    if (!Canvas || !PlayerOwner)
-        return;
-    const AHabitatPawn* Ship = Cast<AHabitatPawn>(PlayerOwner->GetPawn());
-    if (!Ship)
-        return;
-    const float W = Canvas->SizeX, H = Canvas->SizeY;
     const float S = FMath::Min(W / 1440.f, H / 810.f);
     if (S <= 0)
         return;
-    const Panel P{Canvas, (W - 1440 * S) * .5f, (H - 810 * S) * .5f, S};
-    const auto& Room = Ship->Cabin;
+    FKestrelPanel P = Surface.At((W - 1440 * S) * .5f, (H - 810 * S) * .5f);
+    P.S = S;
+    const auto& Room = Cabin;
     if (Room.State == Mode::Terminal)
     {
-        const Panel Shade{Canvas, 0, 0, 1};
-        Shade.Block(0, 0, W, H, FLinearColor(0, 0, 0, .55f));
+        Surface.Block(0, 0, W, H, FLinearColor(0, 0, 0, .55f));
     }
-    const FString Status = Ship->DisplayStatus();
+    const FString Status = DisplayStatus();
     if (!Status.IsEmpty())
     {
-        P.Block(345, 14, 750, 46, Ink);
-        P.Text(720, 24, 22, FString::Printf(TEXT("%dx%d     /     "), Canvas->SizeX, Canvas->SizeY) + Status,
+        P.Block(285, 14, 870, 46, Ink);
+        P.Text(720, 24, 22, FString::Printf(TEXT("%dx%d     /     "), FMath::RoundToInt(W), FMath::RoundToInt(H)) + Status,
                Mint, true);
     }
     if (Room.State == Mode::Terminal)
     {
-        Ship->Dashboard(Canvas, (W - 1280 * S) * .5f, (H - 612 * S) * .5f, S);
+        Dashboard(P.At(80, 99));
         return;
     }
-    if (Ship->bConfirmExit)
+    if (bConfirmExit)
     {
         P.Block(411, 347, 618, 116, Ink);
         P.Text(720, 365, 27, TEXT("END SESSION?"), Foam, true);
         P.Text(720, 409, 21, TEXT("ENTER   Quit       Q   Return"), Mint, true);
         return;
     }
-    if (!Ship->bShowHints || Ship->bZoom)
+    if (!bShowHints || bZoom)
         return;
     FString Hint(TEXT("WASD  Walk    RMB  Zoom    V  Quality    P  Stats    TAB  Hints    Q  Exit"));
     if (Room.State == Mode::Orbit)
@@ -570,11 +702,11 @@ void AHabitatHUD::DrawHUD()
         Hint = TEXT("E   Observe Earth      F   Sit on bench      RMB   Zoom      TAB   Hide hints");
     P.Block(210, 724, 1020, 54, FLinearColor(.003f, .011f, .017f, .84f));
     P.Text(720, 737, 24, Hint, Foam, true);
-    if (Ship->Timer.Remaining > 0)
+    if (Timer.Remaining > 0)
     {
         P.Block(60, 45, 220, 50, Ink);
-        P.Text(76, 57, 23, FString(TEXT("FOCUS   ")) + Countdown(Ship->Timer.Remaining), Mint);
+        P.Text(76, 57, 23, FString(TEXT("FOCUS   ")) + Countdown(Timer.Remaining), Mint);
     }
-    if (Ship->bWriteFailed)
+    if (bWriteFailed)
         P.Text(720, 65, 22, TEXT("Local save failed"), Amber, true);
 }
