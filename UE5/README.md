@@ -2,13 +2,39 @@
 
 用 [V2 样板间](../v2/README.md) 导出的静态网格与烘焙贴图构建一个离线单人关卡。运行时用 C++ 处理漫游、两处座位、近窗观景和个人工作终端。项目固定使用 UE 5.6.x 的 Windows 64 位工具链。
 
-**交付状态**　仓库包含 UE C++ 工程及完整导入数据。首次在 Windows 运行脚本时，UE 会生成原生材质、静态网格和 Habitat.umap。尚未在 Windows 上实际编译 UE 工程或生成 Shipping 程序。下图是独立读回 FBX 和贴图后在 Blender 中渲染的检查图，屏幕为编辑器占位画面。UE 运行时的亮度、抗锯齿、文字与帧率需要本机验收。
+**交付状态**　仓库包含 UE C++ 工程及完整导入数据。首次在 Windows 运行脚本时，UE 会生成原生材质、静态网格和 Habitat.umap。本次显示优化仍需在 Windows 上编译和验收。下图是独立读回 FBX 和贴图后在 Blender 中渲染的检查图，屏幕为编辑器占位画面。UE 运行时的亮度、抗锯齿、文字与帧率需要本机验收。
 
 ![FBX 读回全景](Proof/ReadbackHero.jpg)
 
 | [工作台](Proof/ReadbackOffice.jpg) | [卧铺](Proof/ReadbackBed.jpg) | [后舱门](Proof/ReadbackRear.jpg) |
 | --- | --- | --- |
 | ![桌面](Proof/ReadbackOffice.jpg) | ![床铺](Proof/ReadbackBed.jpg) | ![设备区](Proof/ReadbackRear.jpg) |
+
+## 已部署版本更新与画面设置
+
+关闭本项目的游戏和编辑器，在已有仓库根目录运行。保留原有存档和地图，本次修改无需重新烘焙或传入 `-Reimport`。第一次切换到前向渲染时需等待 UE 编译着色器。
+
+```powershell
+git switch ue5-dev
+git pull --ff-only origin ue5-dev
+Set-Location UE5
+.\Deploy.ps1 Test
+.\Deploy.ps1 Play -Profile Balanced -MaxFPS 30 -Stats
+```
+
+默认 Play 按桌面全屏启动，启用 Windows 高 DPI 支持。按 **V** 循环切换画质，按 **P** 开关状态栏。状态栏左侧为实际画布尺寸，3D 为场景分辨率百分比设置，FPS 为最近约半秒的帧率，CAP 为引擎帧率上限。设置只在本次运行生效。编辑器内嵌预览不切换全局帧率和 3D 比例，请用 Play 或独立程序比较。
+
+| 档位 | 漫游时的 3D 比例（1080p / 1440p / 4K） | 移动 / 静止上限 | 建议用途 |
+| --- | --- | --- | --- |
+| Balanced 默认 | 100% / 100% / 67% | 45 / 18 FPS | 日常漫游和工作 |
+| Eco | 85% / 75% / 50% | 30 / 12 FPS | 降低 GPU 负载，远处细节会变软 |
+| Native | 100% / 100% / 100% | 60 / 24 FPS | 看小铭牌、观景或截图，可搭配 30 FPS 上限 |
+
+- 停止移动、转头和变焦约 1.5 秒后降帧。操作终端上限 15 FPS，切到后台上限 8 FPS。额外的 `-MaxFPS` 可指定 15 到 60 之间的整数，只会调低各档上限。实际帧率还受硬件、窗口状态和系统限制。
+- 所有档位的操作提示和按 E 打开的工作界面都以输出尺寸绘字。Balanced 与 Eco 在终端打开时将背后的三维场景降至 50%，退出后恢复。场景中实际显示器仍使用 1280 × 612 纹理，斜视和远看受像素覆盖限制。近看门框铭牌可以按住右键放大。
+- 在 4K 或超宽屏上，即使使用相同帧率，全屏也可能比旧的 1600 × 900 窗口更耗 GPU。若注重小字且用 1080p 或 1440p，先尝试上面的命令。4K 上优先省电可选 `-Profile Eco`，优先看清窗外与舱内细节可选 `-Profile Native -MaxFPS 30`。
+- `-Stats` 额外请求开发版的 `stat unit`。关闭其他实时预览，在同一窗口尺寸、相同机位、同一帧率上限下切换 V，对比 GPU 毫秒数和 Windows 任务管理器中该进程的 GPU 3D 占用。待着色器编译结束后，分别观察转头、停留 5 秒和进入终端。锁帧可以减少每秒绘制次数，单帧 GPU 耗时未必同步下降。使用 `-Windowed` 可按旧的 1600 × 900 窗口尺寸复查。
+- 如果平时运行打包版，请重新执行 `.\Deploy.ps1 Package`，并启动新输出目录下的程序。可从包含 exe 的目录执行 `.\StellarShip.exe -KestrelProfile=Native -KestrelMaxFPS=30 -KestrelStats`。打包版的 P 状态栏无需开发控制台。
 
 ## 首次运行
 
@@ -37,7 +63,7 @@ $env:UE_ROOT = 'D:\Epic\UE_5.6'
 | `.\Deploy.ps1 Check` | 检查 22 个输入文件的 SHA-256，无需安装 UE |
 | `.\Deploy.ps1 Prepare` | 编译编辑器模块，首次或导入数据变化时生成原生资产 |
 | `.\Deploy.ps1 Test` | 先 Prepare，再实际启动 UE 的游戏模式进行自检，自检不读取或写入个人存档 |
-| `.\Deploy.ps1 Play` | 先 Prepare，再以 1600 × 900 窗口运行游戏模式 |
+| `.\Deploy.ps1 Play` | 先 Prepare，再全屏运行游戏模式，可加 `-Windowed` 使用 1600 × 900 窗口 |
 | `.\Deploy.ps1 Editor` | 先 Prepare，再打开生成的关卡编辑 |
 | `.\Deploy.ps1 Prepare -Reimport` | 重导入并替换 Generated 下的生成资产和带 KS_Auto 标签的关卡对象。手工编辑请先另存到其他目录 |
 | `.\Deploy.ps1 Package` | 先 Test，通过后调用 RunUAT 构建 Win64 Shipping 包 |
@@ -50,6 +76,7 @@ $env:UE_ROOT = 'D:\Epic\UE_5.6'
 | --- | --- |
 | 移动、观察、加速 | WASD、鼠标、左 Shift |
 | 拉近画面、显示或隐藏提示 | 按住鼠标右键、Tab |
+| 切换画质、开关性能栏（独立游戏） | V、P |
 | 在工作椅或观景长椅坐下，再按起身 | F |
 | 靠近工作台打开终端，或在观景区进入近窗视角 | E |
 | 退出当前界面或坐姿 | Q 或 Esc，编辑器预览时请用 Q |
@@ -80,9 +107,10 @@ $env:UE_ROOT = 'D:\Epic\UE_5.6'
 ## 技术取舍与复现
 
 - 约 29.6 MiB 的导入数据，11 个 FBX、10 张 PNG、567,733 个导出三角面。数字不包括 UE 运行库和打包开销。物理边界按这个固定房间的平面布局编写，家具位置发生变化后须同步修改 [HabitatCore.h](Source/StellarShip/HabitatCore.h)。
-- 在 Blender 中求值、合批和重新展开 UV，用 Cycles 烘焙光照并降噪。UE 采用双面 Unlit 材质显示烘焙图，地球和星空是独立几何体。保留轨道观测窗和原有冷暖分区，省去实时 GI、动态阴影和重型后处理。代价是金属反射和阴影不会随视点动态更新，玻璃弱反光已省略，近看可能出现贴图接缝。60 FPS 是上限配置，实际性能未测。
-- [assemble.py](Tools/assemble.py) 只在编辑器执行。[Habitat.cpp](Source/StellarShip/Habitat.cpp) 用 CanvasRenderTarget2D 更新场景内显示器，交互界面与显示器共享同一套绘制逻辑。关卡、材质和模型生成在 `Content/Generated`，已排除版本控制。手动扩展请复制关卡。素材沿用 [V2 的 CC0 资源清单](../v2/README.md#外部素材与许可)。
-- 已在 Linux 用 Blender 4.3.2 完成烘焙和 FBX 读回。独立 C++ 测试覆盖交互顺序、15,000 次随机移动、计时和跨日统计。已在 PowerShell 7 测试哈希校验，并使用替代工具测试带空格路径、重复构建与故障中止流程。Windows UE 的 Test 和 Package 尚待实机执行。
+- 在 Blender 中求值、合批和重新展开 UV，用 Cycles 烘焙光照并降噪。UE 采用双面 Unlit 材质显示烘焙图，地球和星空是独立几何体。保留轨道观测窗和原有冷暖分区，省去实时 GI、动态阴影和重型后处理。代价是金属反射和阴影不会随视点动态更新，玻璃弱反光已省略，近看可能出现贴图接缝。
+- 针对全烘焙的房间启用前向渲染和 FXAA，去掉跨帧混合，转动时细线可能有锯齿或闪烁。8 倍各向异性过滤用于斜视表面。生成网格的贴图请求保留完整 mip 层级，增加少量纹理驻留开销。原始烘焙贴图和模型分辨率未变，低分辨率源素材的细节仍有限。
+- [assemble.py](Tools/assemble.py) 只在编辑器执行。[Habitat.cpp](Source/StellarShip/Habitat.cpp) 用 CanvasRenderTarget2D 更新场景内显示器，交互界面与显示器共享布局，各自按实际尺寸使用 Slate 字形。终端打开时暂停重绘被遮住的实体屏幕，关闭时同步。关卡、材质和模型生成在 `Content/Generated`，已排除版本控制。手动扩展请复制关卡。素材沿用 [V2 的 CC0 资源清单](../v2/README.md#外部素材与许可)。
+- 已在 Linux 用 Blender 4.3.2 完成烘焙和 FBX 读回。独立 C++ 测试覆盖交互顺序、15,000 次随机移动、计时和跨日统计。已在 PowerShell 7 测试哈希校验，并使用替代工具测试带空格路径、重复构建与故障中止流程。本次新增的帧率、分辨率和字号策略有独立 C++ 测试，启动参数通过 PowerShell 7 模拟验证。Windows UE 的编译、打包、画面和性能仍需实机验证。
 
 以下命令仅供修改了 V2 源模型后的开发者使用，会覆盖 Payload 内的文件。使用官方 Blender 4.3.2 和随附的 OpenImageDenoise 2。运行后再执行 Prepare -Reimport。
 

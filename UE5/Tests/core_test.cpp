@@ -1,3 +1,4 @@
+#include "../Source/StellarShip/DisplayPolicy.h"
 #include "../Source/StellarShip/HabitatCore.h"
 #include <cassert>
 #include <iostream>
@@ -69,5 +70,45 @@ int main()
     assert(Watch.Tick(180) == 0);
     Watch.Toggle();
     assert(Watch.Tick(1750) == 25 && Watch.Remaining == 0 && Watch.Tick(100) == 0);
-    std::cout << "PASS: desk, bench, orbit, terminal, movement, 15000 sweeps, timer, history\n";
+    // Non-temporal display policy is independent of the simulation clock.
+    constexpr auto Balanced = Profile::Balanced;
+    constexpr auto Eco = Profile::Eco;
+    constexpr auto Native = Profile::Native;
+    assert(NextProfile(Balanced) == Eco && NextProfile(Eco) == Native && NextProfile(Native) == Balanced);
+    assert(ScenePercent(Balanced, 1920, 1080, false) == 100);
+    assert(ScenePercent(Balanced, 2560, 1440, false) == 100);
+    assert(ScenePercent(Balanced, 3840, 2160, false) == 67);
+    assert(ScenePercent(Balanced, 3440, 1440, false) == 86);
+    assert(ScenePercent(Eco, 1920, 1080, false) == 85);
+    assert(ScenePercent(Eco, 2560, 1440, false) == 75);
+    assert(ScenePercent(Eco, 3840, 2160, false) == 50);
+    assert(ScenePercent(Native, 3840, 2160, false) == 100);
+    assert(ScenePercent(Native, 3840, 2160, true) == 100);
+    assert(ScenePercent(Balanced, 1920, 1080, true) == 50);
+    assert(ScenePercent(Eco, 0, 0, false) == 100);
+    assert(FontPoints(22 * 1080.f / 810) == 19);
+    assert(FontPoints(22 * 2160.f / 810) == 38);
+    assert(FontPoints(12) == 10);
+    assert(FrameLimit(60, 30, 0) == 30);
+    assert(FrameLimit(60, 30, 20) == 20);
+    assert(FrameLimit(60, -1, 0) == 15);
+    assert(FrameLimit(8, 60, 0) == 8);
+    Pacing Rate;
+    assert(Rate.Step(Balanced, 1.49, true, false, false) == 45);
+    assert(Rate.Step(Balanced, .02, true, false, false) == 18);
+    assert(Rate.Step(Balanced, .05, true, true, false) == 45);
+    assert(Rate.Step(Eco, .02, true, true, false) == 30);
+    assert(Rate.Step(Eco, 2, true, false, false) == 12);
+    assert(Rate.Step(Native, 2, true, false, false) == 24);
+    assert(Rate.Step(Native, .03, true, true, false) == 60);
+    assert(Rate.Step(Balanced, .1, true, false, true) == 15);
+    assert(Rate.Step(Balanced, .1, false, true, true) == 8);
+    assert(Rate.Step(Balanced, .125, true, false, false) == 45);
+    Focus Background;
+    Background.Toggle();
+    int Minutes = 0;
+    for (int Frame = 0; Frame < 8 * 1500; ++Frame)
+        Minutes += Background.Tick(1.0 / Rate.Step(Eco, .125, false, false, false));
+    assert(Minutes == 25 && Background.Remaining == 0);
+    std::cout << "PASS: display policy, desk, bench, orbit, terminal, movement, 15000 sweeps, timer, history\n";
 }

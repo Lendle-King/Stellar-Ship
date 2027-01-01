@@ -6,6 +6,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/SaveGame.h"
 #include "HabitatCore.h"
+#include "DisplayPolicy.h"
 #include "Habitat.generated.h"
 
 class UCanvas;
@@ -32,6 +33,7 @@ class STELLARSHIP_API AHabitatPawn : public APawn
 public:
     AHabitatPawn();
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
     Kestrel::Cabin Cabin;
@@ -40,6 +42,7 @@ public:
     bool bWriteFailed = false;
     bool bConfirmExit = false;
     bool bZoom = false;
+    FString DisplayStatus() const;
     void Dashboard(UCanvas* Surface, float Left, float Top, float Scale) const;
 
 private:
@@ -56,6 +59,9 @@ private:
     void Seat();
     void Leave();
     void ToggleHints();
+    void CycleProfile();
+    void ToggleStats();
+    void UpdateDisplay(APlayerController* PC, float DeltaSeconds, bool bMoving);
     void Previous();
     void Next();
     void Add();
@@ -68,6 +74,21 @@ private:
     void NewDay();
     void AdjustMinutes(int32 Index, int32 Delta);
     void AttachScreen();
+
+    Kestrel::Profile Quality = Kestrel::Profile::Balanced;
+    Kestrel::Pacing Pacing;
+    int32 UserLimit = 60;
+    bool bShowStats = false;
+    float PreviousLimit = 0;
+    float PreviousPercent = 0;
+    float AppliedLimit = -1;
+    float AppliedPercent = -1;
+    float StatusDuration = 0;
+    float StatsTime = 0;
+    int32 StatsFrames = 0;
+    int32 MeasuredFPS = 0;
+    bool bManageDisplay = false;
+
     bool bInputReady = false;
     bool bSmoke = false;
     bool bScreenPainted = false;

@@ -6,7 +6,14 @@ param(
     [string]$Action = 'Play',
     [string]$EngineRoot = $env:UE_ROOT,
     [string]$Archive = (Join-Path $PSScriptRoot 'Out'),
-    [switch]$Reimport
+    [switch]$Reimport,
+    [Alias('Profile')]
+    [ValidateSet('Balanced','Eco','Native')]
+    [string]$DisplayProfile = 'Balanced',
+    [ValidateRange(15,60)]
+    [int]$MaxFPS = 60,
+    [switch]$Windowed,
+    [switch]$Stats
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -90,5 +97,10 @@ if ($Action -eq 'Package') {
     return
 }
 $launch = '"' + $Project + '" ' + $Map
-if ($Action -eq 'Play') { $launch += ' -game -windowed -ResX=1600 -ResY=900' }
+if ($Action -eq 'Play') {
+    $launch += " -game -KestrelProfile=$DisplayProfile -KestrelMaxFPS=$MaxFPS"
+    if ($Windowed) { $launch += ' -windowed -ResX=1600 -ResY=900' }
+    else { $launch += ' -fullscreen' }
+    if ($Stats) { $launch += ' -KestrelStats -ExecCmds="stat unit"' }
+}
 Start-Process -FilePath $Editor -ArgumentList $launch
