@@ -54,10 +54,10 @@
     "source": "Airlock",
     "single": true,
     "grain": true,
-    "triangles": 25397,
+    "triangles": 34929,
     "low": [
       -369.95,
-      -61.5,
+      -226.0,
       -19.8
     ],
     "high": [
@@ -71,17 +71,18 @@
     "source": "Airlock",
     "single": true,
     "grain": true,
-    "triangles": 24206,
+    "triangles": 14674,
     "low": [
-      -369.95,
-      -226.0,
-      -19.8
+      -365.0,
+      -211.0,
+      -5.1
     ],
     "high": [
-      -238.435,
-      61.5,
-      275.15
+      -259.05,
+      211.0,
+      225.9
     ],
+    "polished": true,
     "vista": false
   },
   "BerthTypeInk": {
@@ -122,14 +123,14 @@
     "source": "Berth",
     "single": true,
     "grain": true,
-    "triangles": 14397,
+    "triangles": 31905,
     "low": [
       -202.8,
-      -236.001,
+      -236.75,
       0.299
     ],
     "high": [
-      67.0,
+      72.5,
       -108.65,
       277.278
     ],
@@ -139,17 +140,18 @@
     "source": "Berth",
     "single": true,
     "grain": true,
-    "triangles": 25748,
+    "triangles": 8240,
     "low": [
-      -199.8,
-      -236.75,
-      0.299
+      -200.5,
+      -207.9,
+      39.5
     ],
     "high": [
-      72.5,
-      -108.65,
-      277.278
+      67.6,
+      -111.3,
+      213.9
     ],
+    "polished": true,
     "vista": false
   },
   "BerthThin0": {
@@ -224,16 +226,16 @@
     "source": "Details",
     "single": true,
     "grain": false,
-    "triangles": 14862,
+    "triangles": 48856,
     "low": [
       -207.25,
-      106.3,
-      77.05
+      106.7,
+      77.0
     ],
     "high": [
-      -97.1,
+      47.85,
       225.5,
-      165.7
+      221.05
     ],
     "vista": false
   },
@@ -241,17 +243,18 @@
     "source": "Details",
     "single": true,
     "grain": false,
-    "triangles": 47628,
+    "triangles": 13634,
     "low": [
-      -129.062,
-      114.42,
-      77.0
+      -206.5,
+      106.3,
+      77.05
     ],
     "high": [
-      47.85,
+      11.375,
       225.2,
-      221.05
+      178.3
     ],
+    "polished": true,
     "vista": false
   },
   "DetailsThin0": {
@@ -415,10 +418,10 @@
     "source": "Portal",
     "single": true,
     "grain": true,
-    "triangles": 28025,
+    "triangles": 41610,
     "low": [
-      23.6,
-      -229.4,
+      31.85,
+      -230.0,
       -15.0
     ],
     "high": [
@@ -432,17 +435,18 @@
     "source": "Portal",
     "single": true,
     "grain": true,
-    "triangles": 25685,
+    "triangles": 12100,
     "low": [
       23.6,
-      -230.0,
+      -227.9,
       -15.0
     ],
     "high": [
-      321.92,
-      229.4,
-      288.743
+      318.156,
+      227.9,
+      254.536
     ],
+    "polished": true,
     "vista": false
   },
   "PortalThin0": {
@@ -460,6 +464,7 @@
       211.869,
       196.149
     ],
+    "polished": true,
     "vista": false
   },
   "Screen": {

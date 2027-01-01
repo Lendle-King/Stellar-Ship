@@ -1,0 +1,21 @@
+// UE Custom expression body. Preconvolved octahedron with one texel of border.
+float3 N = normalize(KsN.xyz);
+float3 V = normalize(KsV.xyz);
+float3 R = reflect(-V, N);
+float2 p = R.xy / dot(abs(R), float3(1,1,1));
+if (R.z < 0)
+    p = (1-abs(p.yx)) * float2(p.x >= 0 ? 1 : -1, p.y >= 0 ? 1 : -1);
+float2 uv = .5 + p * (63.0 / 128.0);
+float3 env = 4 * Texture2DSampleLevel(KsEnv, KsEnvSampler, uv, 0).rgb;
+
+// Effective Schlick weight over already illuminated metal, not a second full BRDF.
+float edge = 1 - saturate(abs(dot(N,V)));
+float f = edge*edge*edge*edge*edge;
+float3 d = @LAMP@ - KsP.xyz;
+float d2 = max(dot(d,d), 1);
+float h = saturate(dot(R,d * rsqrt(d2)));
+h *= h; h *= h; h *= h; h *= h; h *= h; h *= h;
+float visibility = saturate(dot(KsBase.rgb,float3(2,3,1)) + .14);
+float3 glint = @TINT@ * (1.45*h/(1+d2/36000));
+return KsBase.rgb*(.63-.18*f) + visibility * (
+    (.49+.46*f)*env*(.62+env)*float3(.88,.96,1) + glint + f*float3(.025,.065,.10));

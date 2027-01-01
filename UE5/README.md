@@ -6,7 +6,32 @@
 
 [工作台](Proof/OptimizedOffice.jpg) · [卧铺](Proof/OptimizedBed.jpg) · [舱门](Proof/OptimizedRear.jpg)
 
-## 全舱材质更新
+## 漫游金属与舱内导光
+
+[漫游左右对比视频](Proof/MetalWalk.mp4) · [同配色静态与动态扶手](Proof/StaticRail.jpg) · [舱门锁件](Proof/FlightAft.jpg) · [工作台](Proof/FlightOffice.jpg) · [卧铺](Proof/FlightBed.jpg) · [技术说明、性能验证与复现](Optics.md)
+
+![左为 95e1795，右为当前版](Proof/FlightHero.jpg)
+
+![扶手近景](Proof/FlightRail.jpg)
+
+新版在 5 个金属分组启用预过滤环境贴图、Fresnel 边缘和局部高光。视角变化时扶手、锁件和灯具会反射舱内光带。场景仍有 32 个网格，保留原生分辨率。新增像素计算的实际代价取决于金属覆盖面积及显卡。图像来自 Blender 离线读回。
+
+已部署用户请关闭编辑器和游戏，在仓库根目录运行以下命令。完成 Play 体验后先退出，再逐条运行 Compare。
+
+~~~powershell
+git switch ue5-optimized
+git pull --ff-only
+cd UE5
+.\Deploy.ps1 Check
+.\Deploy.ps1 Test
+.\Deploy.ps1 Play -Stats
+.\Compare.ps1 -StaticControl
+.\Compare.ps1 -BeforeOptics
+~~~
+
+第一组比较新配色下金属着色开关，第二组对比整个升级与 [95e1795](https://github.com/Lendle-King/Stellar-Ship/commit/95e1795096d6c2e8ec002babb864f1e3d5315bd1)。如需单独启动静态版本，执行 `.\Deploy.ps1 Play -StaticMetal -Stats`。切换自动重导。
+
+## 上一版全舱材质更新记录
 
 对照图左侧为 [e037beb](https://github.com/Lendle-King/Stellar-Ship/commit/e037beb0d44a8b593943b72405eed0b83f611ce4)，右侧为新图集。使用相同相机、曝光和分辨率。可点开查看原图。
 
@@ -17,9 +42,9 @@
 
 ![卧铺材质对比](Proof/CompareLinen.jpg)
 
-本次将七套 CC0 素材的颜色、法线、粗糙度及可用的金属度用于离线着色。舱内五个位置的全景反射和原始间接光合并进八张分区图集。运行时继续使用 Unlit，保留原有的原生画幅、帧率策略、静止缓存和交互界面。高光不会随视点移动，终端内容也不会实时映入金属表面。
+上一版将七套 CC0 素材的颜色、法线、粗糙度及可用的金属度用于离线着色。舱内五个位置的全景反射和原始间接光合并进八张分区图集。运行时继续使用 Unlit，保留原有的原生画幅、帧率策略、静止缓存和交互界面。该版高光固定，当前版在选定的金属件上加入了视角响应。
 
-已部署用户请先关闭编辑器和游戏，在仓库根目录执行。资源指纹变化会自动重新导入。首次升级后可用以下最后两行比较当前版与本次修改前的版本。
+已部署用户请先关闭编辑器和游戏，在仓库根目录执行。资源指纹变化会自动重新导入。首次升级后可用以下最后两行比较当前版与 e037beb 的版本。
 
 ```powershell
 git switch ue5-optimized
@@ -146,7 +171,7 @@ $env:UE_ROOT = 'D:\Epic\UE_5.6'
 
 | 命令 | 作用 |
 | --- | --- |
-| `.\Deploy.ps1 Check` | 检查 73 个输入文件的 SHA-256，无需安装 UE |
+| `.\Deploy.ps1 Check` | 检查 88 个输入文件的 SHA-256，无需安装 UE |
 | `.\Deploy.ps1 Prepare` | 编译编辑器模块，首次或导入数据变化时生成原生资产 |
 | `.\Deploy.ps1 Test` | 先 Prepare，再实际启动 UE 的游戏模式进行自检，自检不读取或写入个人存档 |
 | `.\Deploy.ps1 Play` | 先 Prepare，再全屏运行游戏模式，可加 `-Windowed` 使用 1600 × 900 窗口 |
@@ -194,7 +219,7 @@ $env:UE_ROOT = 'D:\Epic\UE_5.6'
 
 - 源资源沿用 [V2 许可及清单](../v2/README.md#外部素材与许可)。原始 22 个输入保留在 Payload。Optimized 存放 29 个新网格、共享表面纹理和布局，复用原始地球弧面、星空和显示器。原生资产由编辑器生成，Windows 部署无需 Blender。
 - [optimize.py](Tools/optimize.py) 只对正体积、闭合且方向一致的连通体做背面检查，移除对所有允许眼位均背向的三角形。卧铺布料保留双面。运行时 LOD0 从 567,733 减至 526,660 三角面。32 个区域中 13 个单面，16 个较大网格让 UE 在导入时生成 65% 和 35% 目标比例的远景 LOD，实际结果见导入日志。为避免轮廓和烘焙 UV 损伤，近景保留高精度。
-- 八个舱内分区使用新的 UV0 静态材质图集，原有十个硬表面网格通过 UV1 按分区选择 512 像素、48 cm 周期的细节纹理。八组铭牌使用独立的原始矢量轮廓与常量颜色。未重新分解所有材质的漫反射和光照，源烘焙已经损失的图案无法靠细纹恢复。
+- 八个舱内分区使用新的 UV0 静态材质图集，除三组更换了采样的动态金属外，原有硬表面网格通过 UV1 按分区选择 512 像素、48 cm 周期的细节纹理。八组铭牌使用独立的原始矢量轮廓与常量颜色。未重新分解所有材质的漫反射和光照，源烘焙已经损失的图案无法靠细纹恢复。
 - 固定观景眼位的保守可见性按三角形预计算，覆盖 72° 水平视野、宽高比至少 4:3 及有限转动余量。进入安全范围只保留 Orbit 和 Stars 共 34,678 三角面。越界恢复全部组件。普通漫游按分区边界和引擎剔除处理。改变相机轴约束、走动范围、眼高或模型位置时必须重建并复核。
 - [KestrelViewport.cpp](Source/StellarShip/KestrelViewport.cpp) 在 Slate 合成前通过 RHI 保存一次场景颜色，使用渲染线程确认的序号复用，命中时跳过世界绘制。状态变化、方向、FOV、视口尺寸、贴图刷新和失焦使缓存失效。当前只面向静态飞船，新增动画、动态光源或其他渲染变化须同步更新 SceneRevision 或禁用缓存。GPU 仍需传输和合成画面，缓存另占一张同尺寸颜色纹理。
 - [Habitat.cpp](Source/StellarShip/Habitat.cpp) 的交互层使用 Slate，场景内的显示器保留 CanvasRenderTarget，编辑期间暂停重绘，退出同步。专注倒计时不依赖界面绘制频率。

@@ -1,4 +1,4 @@
-"""Hash only the new catalog, transforms and the outputs it references."""
+"""Hash the original surface library, flight atlases, optics and shader template."""
 
 import hashlib
 import json
@@ -14,10 +14,19 @@ def entries():
     names.update(k + ".npz" for k in ("Portal", "Airlock", "Shell", "Berth"))
     names.add("catalog.json")
     assert len(names) == 17
-    return {
+    data = {
         "Surfaces/" + name: hashlib.sha256((surfaces / name).read_bytes()).hexdigest()
         for name in sorted(names)
     }
+
+    flight = {"MetalParts.npz", "Optics.json", "Metal.ush"}
+    flight.update(f"Env{i}.png" for i in range(5))
+    flight.update("Flight_" + key + ".png" for key in catalog if key != "Fabric")
+    assert len(flight) == 15
+    for name in sorted(flight):
+        key = "Flight/" + name
+        data[key] = hashlib.sha256((opt / key).read_bytes()).hexdigest()
+    return data
 
 
 if __name__ == "__main__":

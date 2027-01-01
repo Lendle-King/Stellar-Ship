@@ -12,7 +12,10 @@ from mathutils import Vector
 root = Path(__file__).resolve().parents[1]
 directory = root / "Payload"
 capture = "--probes" in sys.argv
+flight_capture = "--flight-probes" in sys.argv
 legacy = capture or "--baseline" in sys.argv
+capture = capture or flight_capture
+live = not (legacy or capture or "--previous" in sys.argv or "--static" in sys.argv)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 
@@ -92,8 +95,8 @@ def decode(path):
             )
             if key in ("Satin", "Loom", "Brush", "Desk"):
                 assert tuple(tex.image.size) == (512, 512)
-            if key.startswith("KS_"):
-                resolution = 1024 if key == "KS_Lounge" else 2048
+            if key.startswith(("KS_", "Flight_")):
+                resolution = 1024 if key in ("KS_Lounge", "Flight_Lounge") else 2048
                 assert tuple(tex.image.size) == (resolution, resolution)
                 assert (uv >= -1e-5).all() and (uv <= 1.00001).all(), (
                     name,
@@ -116,9 +119,13 @@ def decode(path):
             color = sample(layers[0], source, optimized)
         elif legacy or source == "Screen":
             color = sample(layers[0], source, directory)
+        elif source != "Fabric" and "--previous" not in sys.argv:
+            color = sample(layers[0], "Flight_" + source, optimized / "Flight")
         else:
             color = sample(layers[0], catalog[source][0], surfaces)
-        if meta["grain"]:
+        if live and meta.get("polished"):
+            color = metal_preview.build(nt, color, optics[name], optimized / "Flight")
+        elif meta["grain"]:
             tile = "Weave" if source == "Upholstery" else "Finish"
             if source != "Upholstery" and not legacy:
                 grain = sample(layers[1], catalog[source][1], surfaces)
@@ -133,6 +140,17 @@ def decode(path):
         nt.links.new(color, light.inputs[0])
         if name == "Orbit":
             light.inputs[1].default_value = 1.18
+    if meta.get("polished"):
+        layer = child(geom, "LayerElementNormal")
+        mapping = child(layer, "MappingInformationType").props[0]
+        assert mapping in (b"ByPolygonVertex", b"ByVertice")
+        normals = values(layer, "Normals").reshape(-1, 3)[:, [1, 0, 2]] * [-1, 1, 1]
+        if child(layer, "ReferenceInformationType").props[0] == b"IndexToDirect":
+            normals = normals[values(layer, "NormalsIndex")]
+        if mapping == b"ByVertice":
+            normals = normals[face.ravel()]
+        me.polygons.foreach_set("use_smooth", np.ones(len(face), bool))
+        me.normals_split_custom_set(normals.tolist())
     if source == "Upholstery":
         assert meta["single"] and meta["grain"]
         assert len(layers) == 2
@@ -155,6 +173,11 @@ optimized = root / "Optimized"
 surfaces = optimized / "Surfaces"
 catalog = json.loads((surfaces / "catalog.json").read_text())
 layout = json.loads((optimized / "layout.json").read_text())
+if live:
+    sys.path.insert(0, str(root / "Tools"))
+    import metal_preview
+
+    optics = json.loads((optimized / "Flight" / "Optics.json").read_text())
 for key in layout:
     decode(
         (directory if key in ("Stars", "Screen", "Orbit") else optimized)
@@ -185,7 +208,7 @@ if capture:
     cam.type = "PANO"
     cam.panorama_type = "EQUIRECTANGULAR"
     sc.camera.rotation_euler = (np.pi / 2, 0, 0)
-    target = root / "Saved" / "Materials"
+    target = root / "Saved" / ("Flight" if flight_capture else "Materials")
     target.mkdir(parents=True, exist_ok=True)
     probes = [
         (0, -2.43, 1.47),
@@ -194,6 +217,14 @@ if capture:
         (0, 0.03, 1.52),
         (0, 1.98, 1.45),
     ]
+    if flight_capture:
+        probes = [
+            (0.0, -2.46, 1.42),
+            (-1.44, -0.75, 1.27),
+            (1.32, -0.88, 1.29),
+            (0, 0.055, 1.44),
+            (0, 1.76, 1.48),
+        ]
     for i, location in enumerate(probes):
         sc.camera.location = location
         sc.render.filepath = str(target / ("capture%d.exr" % i))
@@ -206,10 +237,22 @@ if capture:
     np.save(target / "probes.npy", np.array(probes))
     print("KESTREL_PROBES_PASS")
 
+if "--walk" in sys.argv:
+    sys.path.insert(0, str(root / "Tools"))
+    from optics_walk import render
+
+    render(
+        sc,
+        root,
+        "After" if live else ("Before" if "--previous" in sys.argv else "Static"),
+    )
 for name, eye, at, mm in (
     []
-    if capture
+    if capture or "--walk" in sys.argv
     else [
+        ("Aft", (0, -1.27, 1.48), (0, -3.5, 1.37), 22),
+        ("Bridge", (-0.06, -1.81, 1.38), (0, 1.36, 1.41), 22),
+        ("Arm", (0.83, -1.14, 1.25), (1.98, -0.45, 1.15), 32),
         ("Lockers", (0.06, -1.716, 1.54), (-1.08, -3.5, 1.65), 38),
         ("Rail", (0.33, -0.55, 1.62), (1.26, 0.45, 1.38), 44),
         ("Linen", (-0.486, -1.28, 1.56), (-1.62, -0.349, 0.84), 33),
@@ -231,6 +274,20 @@ for name, eye, at, mm in (
     )
     cam.lens = mm
     sc.render.filepath = str(
-        root / "Saved" / (("Before" if legacy else "Optimized") + name + ".jpg")
+        root
+        / "Saved"
+        / (
+            (
+                "Before"
+                if legacy
+                else (
+                    "Optimized"
+                    if live
+                    else "Previous" if "--previous" in sys.argv else "Static"
+                )
+            )
+            + name
+            + ".jpg"
+        )
     )
     bpy.ops.render.render(write_still=True)

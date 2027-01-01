@@ -1,5 +1,7 @@
 # 全舱表面与预计算反射
 
+本文记录 95e1795 的基础材质。当前版本在这层之上加入了[舱内配色和视角相关金属](Optics.md)。下文关于静态探针和采样数的描述适用于基础版本。
+
 ## 设计取舍
 
 Windows 部署使用仓库里的成品，无需安装 Blender、Python 或下载原素材。UE 编辑器从 [catalog.json](Optimized/Surfaces/catalog.json) 读取分区与贴图关系。每个分区在 UV0 上采样一张包含静态光照的独立 RGB 图集，已有 UV1 的硬表面保留原来的一次平铺细节采样。UE 不导入制作时使用的法线、粗糙度、金属度图和环境探针。长椅软装、屏幕、星空、地球和矢量铭牌保留专用路径。
@@ -55,13 +57,16 @@ $P = '.\Saved\material-env\Scripts\python.exe'
 & $B -b --factory-startup --python-exit-code 1 -P Tools\optimize.py
 & $B -b --factory-startup --python-exit-code 1 -P Tools\check_optimized.py -- --probes
 & $P Tools\surface_bake.py
+& $P Tools\flight_finish.py
+& $B -b --factory-startup --python-exit-code 1 -P Tools\check_optimized.py -- --flight-probes
+& $P Tools\prefilter.py
 & $P Tools\surface_manifest.py
 .\Deploy.ps1 Check
 & $B -b --factory-startup --python-exit-code 1 -P Tools\check_optimized.py -- --baseline
 & $B -b --factory-startup --python-exit-code 1 -P Tools\check_optimized.py
 ```
 
-中间数据在 `Saved/Materials`，对照图在 `Saved/Before*.jpg` 和 `Saved/Optimized*.jpg`。只重烘某个分区可指定参数，如 `& $P Tools\surface_bake.py Berth Fabric`，完成后重新生成校验清单。几何回归测试的参数应指向 e037beb 检出的 UE5 目录。
+中间数据在 `Saved/Materials`，对照图在 `Saved/Before*.jpg` 和 `Saved/Optimized*.jpg`。只重烘某个分区可指定参数，如 `& $P Tools\surface_bake.py Berth Fabric`，完成后重新生成 Flight 图集、预过滤探针及校验清单。几何回归测试的参数应指向 e037beb 检出的 UE5 目录。
 
 ```powershell
 & $B -b --factory-startup --python-exit-code 1 -P Tests\surface_regression.py -- D:\PreviousShip\UE5

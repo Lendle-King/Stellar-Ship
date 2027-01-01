@@ -18,7 +18,9 @@ import upholstery
 import surface_manifest
 from cache_order import optimize_batch
 
-layout = {}
+metal_groups = np.load(out / "Flight" / "MetalParts.npz")
+partial = "--metal-only" in sys.argv
+layout = json.loads((out / "layout.json").read_text()) if partial else {}
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.scene.unit_settings.scale_length = 0.01
 
@@ -91,7 +93,9 @@ def glyphs(name, tri):
         yield "Ink", plane(0, 49) & (abs(z - 230.4) < 2)
 
 
-def emit(key, source, tri, uv, single, grain=False, tile=None):
+def emit(key, source, tri, uv, single, grain=False, tile=None, polished=False):
+    if partial and not polished and (source not in metal_groups.files or not single):
+        return
     if not len(tri):
         return
     if source in ("Upholstery", "Fabric"):
@@ -109,8 +113,11 @@ def emit(key, source, tri, uv, single, grain=False, tile=None):
             tile[axis == a] = tri[axis == a][:, :, [(a + 1) % 3, (a + 2) % 3]] / 48
     if grain:
         me.uv_layers.new(name="Finish").data.foreach_set("uv", tile.astype("f").ravel())
-    if source in ("Upholstery", "Fabric"):
+    if polished or source in ("Upholstery", "Fabric"):
         me.polygons.foreach_set("use_smooth", np.ones(len(tri), dtype=bool))
+    if polished:
+        # Interpolate across cylinder segments, retain true edges on machined parts.
+        me.set_sharp_from_angle(angle=np.deg2rad(44.0))
     me.uv_layers.active_index = 0
     me.uv_layers[0].active_render = True
     obj = bpy.data.objects.new(key, me)
@@ -145,6 +152,8 @@ def emit(key, source, tri, uv, single, grain=False, tile=None):
         low=ue.min(0).round(3).tolist(),
         high=ue.max(0).round(3).tolist(),
     )
+    if polished:
+        layout[key]["polished"] = True
     print(key, len(tri), flush=True)
     bpy.data.objects.remove(obj, do_unlink=True)
     bpy.data.meshes.remove(me)
@@ -193,8 +202,8 @@ def optimize(name):
         ids = np.flatnonzero(keep & (single == solid))
         if not len(ids):
             continue
-        # Partition only where it improves bounds. Each component has its own
-        # tight bounds, even though all origins must remain at the UE origin.
+        # Spatial partitions for static geometry. Each component has its own
+        # bounds, even though all origins must remain at the UE origin.
         axis = 1 if name in ("Airlock", "Lounge", "Portal") else 0
         cuts = {
             "Airlock": [0],
@@ -209,9 +218,19 @@ def optimize(name):
             if len(ids) > 18000
             else np.zeros(len(ids), int)
         )
+        # Reuse the existing two opaque sections. No overlay geometry or added slots.
+        if solid and name in metal_groups.files:
+            assert len(metal_groups[name]) == len(faces)
+            zone = metal_groups[name][ids].astype(int)
+            assert set(zone.tolist()) == {0, 1}
         for n in np.unique(zone):
             batch = ids[zone == n]
             key = name + ("Body" if solid else "Thin") + str(n)
+            polished = (solid and name in metal_groups.files and n == 1) or (
+                not solid and name == "Portal"
+            )
+            if polished:
+                assert metal_groups[name][batch].all()
             emit(
                 key,
                 name,
@@ -220,6 +239,7 @@ def optimize(name):
                 solid,
                 name in ("Shell", "Portal", "Airlock", "Berth", "Lounge", "Console")
                 and solid,
+                polished=polished,
             )
 
 
@@ -242,11 +262,14 @@ def finish():
 
 original = json.loads((src / "layout.json").read_text())
 for name in original:
+    if partial and name not in metal_groups.files:
+        continue
     if name in ("Stars", "Orbit", "Screen"):
         layout[name] = dict(original[name], source=name, single=False, grain=False)
     else:
         optimize(name)
-finish()
+if not partial:
+    finish()
 # Conservative fixed-eye visibility. Enclose a 72 degree horizontal FOV and
 # aspect >= 4:3. For each unit plane a 6 degree rotation changes the dot
 # product by at most 2 sin(3 degrees) times the distance. Expand, never sample.

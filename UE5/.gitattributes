@@ -7,3 +7,6 @@
 *.ini text eol=lf
 *.cpp text eol=lf
 *.h text eol=lf
+*.ush text eol=lf
+*.npz binary
+*.mp4 binary

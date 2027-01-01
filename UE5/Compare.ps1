@@ -7,6 +7,8 @@ param(
     [switch]$IncludeLive,
     [switch]$BeforeMaterials,
     [switch]$BeforeSurfaces,
+    [switch]$BeforeOptics,
+    [switch]$StaticControl,
     [switch]$Reverse
 )
 Set-StrictMode -Version Latest
@@ -16,8 +18,14 @@ $EngineRoot = (Resolve-Path -LiteralPath $EngineRoot).Path
 $editor = Join-Path $EngineRoot 'Engine/Binaries/Win64/UnrealEditor.exe'
 $base = '4be7c7f7fe4c3b787d7838b1d78b57fa19b77710'
 $root = Join-Path $PSScriptRoot 'Saved/Compare'
-if ($BeforeMaterials -and $BeforeSurfaces) { throw "Select only one baseline" }
-if ($BeforeSurfaces) {
+if (([int]$BeforeMaterials.IsPresent + [int]$BeforeSurfaces.IsPresent + [int]$BeforeOptics.IsPresent + [int]$StaticControl.IsPresent) -gt 1) { throw "Select only one baseline" }
+if ($StaticControl) {
+    $base = 'same scene with -StaticMetal'
+    $root = Join-Path $root 'StaticControl'
+} elseif ($BeforeOptics) {
+    $base = '95e1795096d6c2e8ec002babb864f1e3d5315bd1'
+    $root = Join-Path $root 'Optics'
+} elseif ($BeforeSurfaces) {
     $base = 'e037beb0d44a8b593943b72405eed0b83f611ce4'
     $root = Join-Path $root 'Surfaces'
 } elseif ($BeforeMaterials) {
@@ -45,7 +53,7 @@ function Install-KestrelBaseline {
     git -C $repo archive --format=zip "--output=$zip" $base UE5
     if ($LASTEXITCODE -ne 0) { throw 'git archive failed' }
     Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $root 'Base') -Force
-    if ($BeforeMaterials -or $BeforeSurfaces) {
+    if ($BeforeMaterials -or $BeforeSurfaces -or $BeforeOptics) {
         # Same native route and timing driver already present in this revision.
         Set-Content -LiteralPath $version -Value $tag -Encoding ASCII
         return
@@ -87,9 +95,9 @@ function Invoke-KestrelRun([string]$Name) {
     $dir = $PSScriptRoot
     $map = 'Optimized'
     $more = ''
-    if ($Name -eq 'Base') {
+    if ($Name -eq 'Base' -and !$StaticControl) {
         $dir = $old
-        if (!$BeforeMaterials -and !$BeforeSurfaces) { $map = 'Generated' }
+        if (!$BeforeMaterials -and !$BeforeSurfaces -and !$BeforeOptics) { $map = 'Generated' }
     }
     if ($Name -eq 'Live') { $more = ' -KestrelNoCache -KestrelNoVista' }
     $project = Join-Path $dir 'StellarShip.uproject'
@@ -110,14 +118,27 @@ function Invoke-KestrelRun([string]$Name) {
     Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $results "$Name.csv")
 }
 
-Install-KestrelBaseline
+if (!$StaticControl) { Install-KestrelBaseline }
 Set-Content -LiteralPath (Join-Path $results 'baseline.txt') -Value $base -Encoding ASCII
-foreach ($dir in @($old,$PSScriptRoot)) {
-    & (Join-Path $dir 'Deploy.ps1') Prepare -EngineRoot $EngineRoot
+$prepare = Join-Path $PSScriptRoot 'Deploy.ps1'
+if (!$StaticControl) {
+    & (Join-Path $old 'Deploy.ps1') Prepare -EngineRoot $EngineRoot
+    & $prepare Prepare -EngineRoot $EngineRoot
 }
 $runs = @('Base','Optimized')
 if ($IncludeLive) { $runs += 'Live' }
 if ($Reverse) { [array]::Reverse($runs) }
 Write-Host "Results: $results"
-foreach ($run in $runs) { Invoke-KestrelRun $run }
+$usingStatic = $false
+try {
+    foreach ($run in $runs) {
+        if ($StaticControl) {
+            $usingStatic = $run -eq 'Base'
+            & $prepare Prepare -EngineRoot $EngineRoot -StaticMetal:$usingStatic
+        }
+        Invoke-KestrelRun $run
+    }
+} finally {
+    if ($usingStatic) { & $prepare Prepare -EngineRoot $EngineRoot }
+}
 & (Join-Path $PSScriptRoot 'Tools/Summarize.ps1') -Directory $results

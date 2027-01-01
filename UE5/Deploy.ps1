@@ -7,6 +7,7 @@ param(
     [string]$EngineRoot = $env:UE_ROOT,
     [string]$Archive = (Join-Path $PSScriptRoot 'Out'),
     [switch]$Reimport,
+    [switch]$StaticMetal,
     [Alias('Profile')]
     [ValidateSet('Balanced','Eco','Native')]
     [string]$DisplayProfile = 'Native',
@@ -48,7 +49,7 @@ function Confirm-KestrelFiles {
         }
         $count++
     }
-    if ($count -ne 73) { throw "Incomplete optimized manifest ($count files)" }
+    if ($count -ne 88) { throw "Incomplete optimized manifest ($count files)" }
     Write-Host "Verified all $count input files."
 }
 
@@ -75,12 +76,18 @@ if ($Version.MajorVersion -ne 5 -or $Version.MinorVersion -ne 6) { throw 'Use UE
 [void][IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot 'Content'))
 Write-Host "Building StellarShipEditor against $EngineRoot"
 Invoke-KestrelTool $Build @('StellarShipEditor','Win64','Development',"-Project=$Project",'-WaitMutex','-NoHotReloadFromIDE')
-$fingerprint = ((Get-FileHash -LiteralPath $Assembly).Hash + (Get-FileHash -LiteralPath $Manifest).Hash + (Get-FileHash -LiteralPath $Optimized).Hash)
+$fingerprint = ((Get-FileHash -LiteralPath $Assembly).Hash + (Get-FileHash -LiteralPath $Manifest).Hash + (Get-FileHash -LiteralPath $Optimized).Hash + [string][int]$StaticMetal.IsPresent)
 if ($Reimport -or !(Test-Path $World) -or !(Test-Path $Stamp) -or (Get-Content $Stamp -Raw).Trim() -ne $fingerprint) {
     if (Test-Path $Ready) { Remove-Item -LiteralPath $Ready }
     if (Test-Path $Stamp) { Remove-Item -LiteralPath $Stamp }
     Write-Host 'Generating native static meshes, materials and the Habitat map. First launch can take several minutes.'
-    Invoke-KestrelTool $Command @($Project,'/Engine/Maps/Entry',"-ExecutePythonScript=$Assembly",'-unattended','-nop4','-nosplash','-nosound','-stdout','-FullStdOutLogOutput')
+    $savedMetal = $env:KESTREL_STATIC_METAL
+    try {
+        $env:KESTREL_STATIC_METAL = [string][int]$StaticMetal.IsPresent
+        Invoke-KestrelTool $Command @($Project,'/Engine/Maps/Entry',"-ExecutePythonScript=$Assembly",'-unattended','-nop4','-nosplash','-nosound','-stdout','-FullStdOutLogOutput')
+    } finally {
+        $env:KESTREL_STATIC_METAL = $savedMetal
+    }
     if (!(Test-Path $Ready) -or !(Test-Path $World)) {
         throw "Import did not finish. See $Saved/Logs/StellarShip.log for the Python traceback."
     }

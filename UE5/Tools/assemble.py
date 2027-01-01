@@ -1,6 +1,7 @@
 """Runs once inside the full UE 5.6 editor. Do not run with system Python."""
 
 import json
+import os
 from pathlib import Path
 
 import unreal as ue
@@ -8,6 +9,9 @@ import unreal as ue
 PROJECT = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir()))
 SRC = PROJECT / "Payload"
 OPT = PROJECT / "Optimized"
+FLIGHT = OPT / "Flight"
+optics = json.loads((FLIGHT / "Optics.json").read_text(encoding="utf8"))
+live = os.environ.get("KESTREL_STATIC_METAL") != "1"
 SURFACES = OPT / "Surfaces"
 catalog = json.loads((SURFACES / "catalog.json").read_text(encoding="utf8"))
 details = {tile for _, tile in catalog.values() if tile}
@@ -88,7 +92,11 @@ def sample(key):
             "Upholstery": OPT / "Upholstery.png",
         }.get(key, SRC / (key + ".png"))
         if key in catalog:
-            path = SURFACES / (catalog[key][0] + ".png")
+            path = (
+                SURFACES / (catalog[key][0] + ".png")
+                if key == "Fabric"
+                else FLIGHT / ("Flight_" + key + ".png")
+            )
         tex = import_one(path, ue.Texture2D, "Light")
         # Avoid accidental normal-map detection on the blue Earth.
         props(
@@ -120,9 +128,58 @@ def sample(key):
     return tex
 
 
-def material(meta):
+def reflection(node, base, record):
+    index = record["probe"]
+    env = import_one(FLIGHT / f"Env{index}.png", ue.Texture2D, "Light")
+    props(
+        env,
+        compression_settings=ue.TextureCompressionSettings.TC_BC7,
+        srgb=True,
+        address_x=ue.TextureAddress.TA_CLAMP,
+        address_y=ue.TextureAddress.TA_CLAMP,
+        never_stream=True,
+        mip_gen_settings=ue.TextureMipGenSettings.TMGS_NO_MIPMAPS,
+    )
+    require(lib.save_loaded_asset(env, False), "Cannot save probe")
+    sources = {
+        "KsBase": base,
+        "KsEnv": props(
+            node(ue.MaterialExpressionTextureObject, -650, 290), texture=env
+        ),
+        "KsN": node(ue.MaterialExpressionPixelNormalWS, -650, 560),
+        "KsV": node(ue.MaterialExpressionCameraVectorWS, -650, 710),
+        "KsP": node(ue.MaterialExpressionWorldPosition, -650, 860),
+    }
+
+    def literal(values):
+        return "float3(" + ",".join("%.6f" % v for v in values) + ")"
+
+    x, y, z = record["lamp"]
+    code = (FLIGHT / "Metal.ush").read_text(encoding="utf8")
+    code = code.replace("@LAMP@", literal((100 * y, 100 * x, 100 * z))).replace(
+        "@TINT@", literal(record["light"])
+    )
+    inputs = [props(ue.CustomInput(), input_name=ue.Name(k)) for k in sources]
+    custom = props(
+        node(ue.MaterialExpressionCustom, -280),
+        inputs=inputs,
+        output_type=ue.CustomMaterialOutputType.CMOT_FLOAT3,
+        code=code,
+    )
+    for name, source in sources.items():
+        require(
+            mel.connect_material_expressions(source, "", custom, name),
+            "Metal input " + name,
+        )
+    return custom
+
+
+def material(meta, mesh_key):
     key = meta["source"]
     label = "M_" + key + ("_Body" if meta["single"] else "_Thin")
+    active = live and meta.get("polished", False)
+    if active:
+        label = "M_Live_" + mesh_key
     if label in materials:
         return materials[label]
     mpath = ROOT + "/Surface/" + label
@@ -155,7 +212,9 @@ def material(meta):
             texture=tex,
             parameter_name=ue.Name("ScreenFeed" if key == "Screen" else "Radiance"),
         )
-        if meta["grain"]:
+        if active:
+            output = reflection(node, output, optics[mesh_key])
+        elif meta["grain"]:
             # Baked radiance on UV0, repeated physical finish on UV1.
             tile = props(
                 node(ue.MaterialExpressionTextureSample, -890, 320),
@@ -242,7 +301,7 @@ def geometry(key, meta):
             editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
             require(editor.remove_lods(mesh), "Could not remove old bench LODs")
         require(mesh.get_num_lods() == 1, "Unexpected upholstery LOD count")
-    elif meta["triangles"] >= 10000 and key != "Orbit":
+    elif (meta["triangles"] >= 10000 or key == "BerthBody1") and key != "Orbit":
         # Keep original triangles near the viewer. Tiny vector signs never reduce.
         editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
         settings = ue.StaticMeshReductionOptions(
@@ -264,6 +323,11 @@ def geometry(key, meta):
 def generate():
     layout = json.loads((OPT / "layout.json").read_text(encoding="utf8"))
     require(len(layout) == 32 and "Screen" in layout, "Incomplete payload")
+    require(
+        {k for k, v in layout.items() if v.get("polished")} == set(optics),
+        "Stale probe mapping",
+    )
+    ue.log(f"KESTREL view-dependent metal: {live}")
     for folder in ["Geometry", "Light", "Surface"]:
         if not lib.does_directory_exist(ROOT + "/" + folder):
             lib.make_directory(ROOT + "/" + folder)
@@ -271,7 +335,7 @@ def generate():
     for key, meta in layout.items():
         ue.log("KESTREL importing " + key)
         obj = geometry(key, meta)
-        mat = material(meta)
+        mat = material(meta, key)
         obj.set_material(0, mat)
         require(lib.save_loaded_asset(obj, False), "Cannot save mesh " + key)
         meshes.append((key, obj, mat))
