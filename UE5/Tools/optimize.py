@@ -15,6 +15,7 @@ out.mkdir(exist_ok=True)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import upholstery
+import surface_manifest
 from cache_order import optimize_batch
 
 layout = {}
@@ -181,6 +182,13 @@ def optimize(name):
         assert keep[soft].all() and closed[soft].all()
         emit("LoungeThin1", "Upholstery", cloth, shade, True, True, weave)
         keep &= ~soft
+    if name in ("Shell", "Portal", "Airlock", "Berth"):
+        # Atlas transforms are per original FBX face, before any culling or splits.
+        with np.load(out / "Surfaces" / (name + ".npz")) as mapping:
+            ids = mapping["chart"]
+            assert len(ids) == len(uv)
+            uv = uv * mapping["scale"][ids, None, None] + mapping["bias"][ids, None, :]
+            assert uv.min() >= 0 and uv.max() <= 1
     for solid in (True, False):
         ids = np.flatnonzero(keep & (single == solid))
         if not len(ids):
@@ -265,6 +273,7 @@ files += [
     out / "BlueMarble.png",
 ]
 hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
+hashes.update(surface_manifest.entries())
 (out / "checksums.json").write_text(
     json.dumps(hashes, indent=2) + "\n", encoding="utf8", newline="\n"
 )

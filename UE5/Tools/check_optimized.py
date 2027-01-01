@@ -11,6 +11,8 @@ from mathutils import Vector
 
 root = Path(__file__).resolve().parents[1]
 directory = root / "Payload"
+capture = "--probes" in sys.argv
+legacy = capture or "--baseline" in sys.argv
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 
@@ -68,6 +70,17 @@ def decode(path):
 
         def sample(layer, key, folder):
             uv = values(layer, "UV").reshape(-1, 2)[values(layer, "UVIndex")]
+            if legacy and key in ("Shell", "Portal", "Airlock", "Berth"):
+                # Invert the stored page transform to recover the V2 light UV.
+                with np.load(optimized / "Surfaces" / (key + ".npz")) as table:
+                    grid = np.full((2048, 2048), -1, np.int32)
+                    for k, (lo, hi) in enumerate(zip(table["lo"], table["hi"])):
+                        a, b = np.floor(lo * 2048 - 0.5).astype(int)
+                        c, d = np.ceil(hi * 2048 + 0.5).astype(int)
+                        grid[b : d + 1, a : c + 1] = k
+                    idx = grid[tuple(np.floor(uv[:, ::-1] * 2048).astype(int).T)]
+                    assert (idx >= 0).all()
+                    uv = (uv - table["bias"][idx]) / table["scale"][idx, None]
             assert np.isfinite(uv).all()
             layername = me.uv_layers.new(name=key)
             layername.data.foreach_set("uv", uv.astype("f").ravel())
@@ -77,6 +90,17 @@ def decode(path):
             tex.image = bpy.data.images.load(
                 str(folder / (key + ".png")), check_existing=True
             )
+            if key in ("Satin", "Loom", "Brush", "Desk"):
+                assert tuple(tex.image.size) == (512, 512)
+            if key.startswith("KS_"):
+                resolution = 1024 if key == "KS_Lounge" else 2048
+                assert tuple(tex.image.size) == (resolution, resolution)
+                assert (uv >= -1e-5).all() and (uv <= 1.00001).all(), (
+                    name,
+                    uv.min(),
+                    uv.max(),
+                )
+                tex.extension = "EXTEND"
             if key in ("Upholstery", "BlueMarble"):
                 expected = (512, 512) if key == "Upholstery" else (4096, 2048)
                 assert tuple(tex.image.size) == expected
@@ -90,11 +114,16 @@ def decode(path):
             color = sample(layers[0], "BlueMarble", optimized)
         elif source == "Upholstery":
             color = sample(layers[0], source, optimized)
-        else:
+        elif legacy or source == "Screen":
             color = sample(layers[0], source, directory)
+        else:
+            color = sample(layers[0], catalog[source][0], surfaces)
         if meta["grain"]:
             tile = "Weave" if source == "Upholstery" else "Finish"
-            grain = sample(layers[1], tile, optimized)
+            if source != "Upholstery" and not legacy:
+                grain = sample(layers[1], catalog[source][1], surfaces)
+            else:
+                grain = sample(layers[1], tile, optimized)
             mix = nt.nodes.new("ShaderNodeVectorMath")
             mix.operation = "MULTIPLY"
             nt.links.new(color, mix.inputs[0])
@@ -123,6 +152,8 @@ def decode(path):
 
 
 optimized = root / "Optimized"
+surfaces = optimized / "Surfaces"
+catalog = json.loads((surfaces / "catalog.json").read_text())
 layout = json.loads((optimized / "layout.json").read_text())
 for key in layout:
     decode(
@@ -145,19 +176,61 @@ sc.render.resolution_percentage = 100
 sc.view_settings.view_transform = "Standard"
 sc.render.image_settings.file_format = "JPEG"
 sc.render.image_settings.quality = 95
-for name, eye, at, mm in [
-    ("Seat", (-0.35, 1.115, 1.51), (-0.39, 2.38, 0.465), 37),
-    ("Earth", (0, 2.38, 1.42), (0, 50, 3.1), 24.77),
-    ("Zoom", (0, 2.38, 1.42), (0, 50, -5.5), 58.87),
-    ("Hero", (0, -2.94, 1.51), (0, 2.9, 0.885), 20.7),
-    ("Office", (-0.196, -2.236, 1.708), (1.567, -0.771, 1.119), 30),
-    ("Bed", (0.351, -1.683, 1.358), (-1.779, -0.382, 1.095), 31),
-    ("Rear", (-0.24, 0.326, 1.441), (-0.037, -3.412, 1.243), 18.3),
-]:
+if capture:
+    # Equirectangular linear radiance. Centre = +Y, right = +X, up = +Z.
+    sc.render.resolution_x, sc.render.resolution_y = 1024, 512
+    sc.render.image_settings.file_format = "OPEN_EXR"
+    sc.render.image_settings.color_depth = "16"
+    sc.render.image_settings.color_mode = "RGB"
+    cam.type = "PANO"
+    cam.panorama_type = "EQUIRECTANGULAR"
+    sc.camera.rotation_euler = (np.pi / 2, 0, 0)
+    target = root / "Saved" / "Materials"
+    target.mkdir(parents=True, exist_ok=True)
+    probes = [
+        (0, -2.43, 1.47),
+        (-1.45, -0.69, 1.23),
+        (1.39, -0.82, 1.24),
+        (0, 0.03, 1.52),
+        (0, 1.98, 1.45),
+    ]
+    for i, location in enumerate(probes):
+        sc.camera.location = location
+        sc.render.filepath = str(target / ("capture%d.exr" % i))
+        bpy.ops.render.render(write_still=True)
+        im = bpy.data.images.load(sc.render.filepath)
+        px = np.empty((512, 1024, 4), np.float32)
+        im.pixels.foreach_get(px.ravel())
+        np.save(target / ("capture%d.npy" % i), px[:, :, :3])
+        bpy.data.images.remove(im)
+    np.save(target / "probes.npy", np.array(probes))
+    print("KESTREL_PROBES_PASS")
+
+for name, eye, at, mm in (
+    []
+    if capture
+    else [
+        ("Lockers", (0.06, -1.716, 1.54), (-1.08, -3.5, 1.65), 38),
+        ("Rail", (0.33, -0.55, 1.62), (1.26, 0.45, 1.38), 44),
+        ("Linen", (-0.486, -1.28, 1.56), (-1.62, -0.349, 0.84), 33),
+        ("Panels", (0.17, 0.94, 1.65), (2.3, 1.98, 1.57), 32),
+        ("Seat", (-0.35, 1.115, 1.51), (-0.39, 2.38, 0.465), 37),
+        ("Earth", (0, 2.38, 1.42), (0, 50, 3.1), 24.77),
+        ("Zoom", (0, 2.38, 1.42), (0, 50, -5.5), 58.87),
+        ("Hero", (0, -2.94, 1.51), (0, 2.9, 0.885), 20.7),
+        ("Office", (-0.196, -2.236, 1.708), (1.567, -0.771, 1.119), 30),
+        ("Bed", (0.351, -1.683, 1.358), (-1.779, -0.382, 1.095), 31),
+        ("Rear", (-0.24, 0.326, 1.441), (-0.037, -3.412, 1.243), 18.3),
+    ]
+):
+    if "--only" in sys.argv and name not in sys.argv[sys.argv.index("--only") + 1 :]:
+        continue
     sc.camera.location = eye
     sc.camera.rotation_euler = (
         (Vector(at) - sc.camera.location).to_track_quat("-Z", "Y").to_euler()
     )
     cam.lens = mm
-    sc.render.filepath = str(root / "Saved" / ("Optimized" + name + ".jpg"))
+    sc.render.filepath = str(
+        root / "Saved" / (("Before" if legacy else "Optimized") + name + ".jpg")
+    )
     bpy.ops.render.render(write_still=True)

@@ -8,6 +8,9 @@ import unreal as ue
 PROJECT = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir()))
 SRC = PROJECT / "Payload"
 OPT = PROJECT / "Optimized"
+SURFACES = OPT / "Surfaces"
+catalog = json.loads((SURFACES / "catalog.json").read_text(encoding="utf8"))
+details = {tile for _, tile in catalog.values() if tile}
 ROOT = "/Game/Optimized"
 MAP = ROOT + "/Habitat"
 assets = ue.AssetToolsHelpers.get_asset_tools()
@@ -64,8 +67,9 @@ materials = {}
 def sample(key):
     if key in textures:
         return textures[key]
-    if key in ("Finish", "Weave"):
-        tex = import_one(OPT / (key + ".png"), ue.Texture2D, "Light")
+    if key in details or key == "Weave":
+        folder = OPT if key == "Weave" else SURFACES
+        tex = import_one(folder / (key + ".png"), ue.Texture2D, "Light")
         props(
             tex,
             srgb=True,
@@ -83,6 +87,8 @@ def sample(key):
             "Orbit": OPT / "BlueMarble.png",
             "Upholstery": OPT / "Upholstery.png",
         }.get(key, SRC / (key + ".png"))
+        if key in catalog:
+            path = SURFACES / (catalog[key][0] + ".png")
         tex = import_one(path, ue.Texture2D, "Light")
         # Avoid accidental normal-map detection on the blue Earth.
         props(
@@ -92,7 +98,7 @@ def sample(key):
             address_x=ue.TextureAddress.TA_CLAMP,
             address_y=ue.TextureAddress.TA_CLAMP,
         )
-        if key == "Orbit":
+        if key in ("Orbit", "Fabric"):
             props(
                 tex,
                 compression_settings=ue.TextureCompressionSettings.TC_BC7,
@@ -153,7 +159,7 @@ def material(meta):
             # Baked radiance on UV0, repeated physical finish on UV1.
             tile = props(
                 node(ue.MaterialExpressionTextureSample, -890, 320),
-                texture=sample("Weave" if key == "Upholstery" else "Finish"),
+                texture=sample("Weave" if key == "Upholstery" else catalog[key][1]),
                 const_coordinate=1,
             )
             gain = props(node(ue.MaterialExpressionMultiply, -620, 320), const_b=2.0)

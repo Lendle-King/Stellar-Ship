@@ -1,0 +1,46 @@
+{
+  "Fabric026.zip": {
+    "url": "https://ambientcg.com/get?file=Fabric026_1K-PNG.zip",
+    "sha256": "6091b906039092fb268a8511ed28e92c6c97ea727db5c67bdd48a3b06cec9276"
+  },
+  "Fabric048.zip": {
+    "url": "https://ambientcg.com/get?file=Fabric048_1K-PNG.zip",
+    "sha256": "187facac57df46aa56bc94a37ce5c50062f08be5189b6c604aa9e4e57726ec79"
+  },
+  "Metal011.zip": {
+    "url": "https://ambientcg.com/get?file=Metal011_1K-PNG.zip",
+    "sha256": "62ce2d7e0215896dd6a200d85158e15570f50d539cb75975f42052db3ea82182"
+  },
+  "Metal032.zip": {
+    "url": "https://ambientcg.com/get?file=Metal032_1K-PNG.zip",
+    "sha256": "25acbc15cd3557801c7a45392796b5570e41799a80fb569db0301587ea91292f"
+  },
+  "Plastic010.zip": {
+    "url": "https://ambientcg.com/get?file=Plastic010_1K-PNG.zip",
+    "sha256": "2afcc89230a2e40773ad344ef3b21a57249e4d9af4707b50ad30241371eddd93"
+  },
+  "cotton_jersey_arm_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cotton_jersey/cotton_jersey_arm_1k.jpg",
+    "sha256": "c3d38c2d862df80f0133f895bb7142978f097d69b4507374d5a8eafd6e088d71"
+  },
+  "cotton_jersey_diff_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cotton_jersey/cotton_jersey_diff_1k.jpg",
+    "sha256": "0f1b790e4087223275aaa6fdffdd46a556a26d2af72cd811acf72ba9c21ec1f6"
+  },
+  "cotton_jersey_nor_gl_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cotton_jersey/cotton_jersey_nor_gl_1k.jpg",
+    "sha256": "9b79709806511b62567fb007ff61009c3b194bb0d0821fbaee3faf1b2bff0318"
+  },
+  "wool_boucle_arm_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wool_boucle/wool_boucle_arm_1k.jpg",
+    "sha256": "5a46c8ded370471c2f26a698e4b33abcaab59f823ead459b97c52297a096053b"
+  },
+  "wool_boucle_diff_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wool_boucle/wool_boucle_diff_1k.jpg",
+    "sha256": "fee39653b3c78efe89636508f2c10ceb38ecb10c0d735ae8dd4e9935cf26540e"
+  },
+  "wool_boucle_nor_gl_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wool_boucle/wool_boucle_nor_gl_1k.jpg",
+    "sha256": "2cc13a2be4d0bb942a59a86d613665c0d24ff201560daa4d841cee597af0c752"
+  }
+}

@@ -6,6 +6,7 @@ param(
     [ValidateRange(540,4320)][int]$Height = 1080,
     [switch]$IncludeLive,
     [switch]$BeforeMaterials,
+    [switch]$BeforeSurfaces,
     [switch]$Reverse
 )
 Set-StrictMode -Version Latest
@@ -15,7 +16,11 @@ $EngineRoot = (Resolve-Path -LiteralPath $EngineRoot).Path
 $editor = Join-Path $EngineRoot 'Engine/Binaries/Win64/UnrealEditor.exe'
 $base = '4be7c7f7fe4c3b787d7838b1d78b57fa19b77710'
 $root = Join-Path $PSScriptRoot 'Saved/Compare'
-if ($BeforeMaterials) {
+if ($BeforeMaterials -and $BeforeSurfaces) { throw "Select only one baseline" }
+if ($BeforeSurfaces) {
+    $base = 'e037beb0d44a8b593943b72405eed0b83f611ce4'
+    $root = Join-Path $root 'Surfaces'
+} elseif ($BeforeMaterials) {
     $base = '0141a99a7a04fe24cedb1e0175714303e3c447d7'
     $root = Join-Path $root 'Materials'
 }
@@ -40,7 +45,7 @@ function Install-KestrelBaseline {
     git -C $repo archive --format=zip "--output=$zip" $base UE5
     if ($LASTEXITCODE -ne 0) { throw 'git archive failed' }
     Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $root 'Base') -Force
-    if ($BeforeMaterials) {
+    if ($BeforeMaterials -or $BeforeSurfaces) {
         # Same native route and timing driver already present in this revision.
         Set-Content -LiteralPath $version -Value $tag -Encoding ASCII
         return
@@ -84,7 +89,7 @@ function Invoke-KestrelRun([string]$Name) {
     $more = ''
     if ($Name -eq 'Base') {
         $dir = $old
-        if (!$BeforeMaterials) { $map = 'Generated' }
+        if (!$BeforeMaterials -and !$BeforeSurfaces) { $map = 'Generated' }
     }
     if ($Name -eq 'Live') { $more = ' -KestrelNoCache -KestrelNoVista' }
     $project = Join-Path $dir 'StellarShip.uproject'

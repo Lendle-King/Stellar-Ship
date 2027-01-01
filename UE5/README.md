@@ -6,6 +6,36 @@
 
 [工作台](Proof/OptimizedOffice.jpg) · [卧铺](Proof/OptimizedBed.jpg) · [舱门](Proof/OptimizedRear.jpg)
 
+## 全舱材质更新
+
+对照图左侧为 [e037beb](https://github.com/Lendle-King/Stellar-Ship/commit/e037beb0d44a8b593943b72405eed0b83f611ce4)，右侧为新图集。使用相同相机、曝光和分辨率。可点开查看原图。
+
+| 墙板与柜体 | 金属与设备 | 卧铺与全景 |
+| --- | --- | --- |
+| [舱壁面板](Proof/ComparePanels.jpg) | [门框扶手](Proof/CompareRail.jpg) | [被褥和枕套](Proof/CompareLinen.jpg) |
+| [储物柜与通风口](Proof/CompareLockers.jpg) | [工作台](Proof/CompareOffice.jpg) | [入口全景](Proof/CompareHero.jpg) |
+
+![卧铺材质对比](Proof/CompareLinen.jpg)
+
+本次将七套 CC0 素材的颜色、法线、粗糙度及可用的金属度用于离线着色。舱内五个位置的全景反射和原始间接光合并进八张分区图集。运行时继续使用 Unlit，保留原有的原生画幅、帧率策略、静止缓存和交互界面。高光不会随视点移动，终端内容也不会实时映入金属表面。
+
+已部署用户请先关闭编辑器和游戏，在仓库根目录执行。资源指纹变化会自动重新导入。首次升级后可用以下最后两行比较当前版与本次修改前的版本。
+
+```powershell
+git switch ue5-optimized
+git pull --ff-only origin ue5-optimized
+Set-Location UE5
+.\Deploy.ps1 Check
+.\Deploy.ps1 Test
+.\Deploy.ps1 Play -Stats
+.\Compare.ps1 -BeforeSurfaces -Width 1920 -Height 1080
+.\Compare.ps1 -BeforeSurfaces -Width 1920 -Height 1080 -Reverse
+```
+
+运行完 Play 后先退出游戏。分辨率可改为显示器原生尺寸。对比结果在 `Saved/Compare/Surfaces/<时间戳>/Summary.csv`。先预热，再交替测试至少三轮，比较 Walk 和 Pan 的 GPUP50ms、GPUP95ms 及 FrameP95ms，另用 `stat streaming` 观察显存。不要同时传入 `-BeforeMaterials`，该选项使用更早的基线。
+
+[材质原理、成本估算、来源及复现](Surfaces.md)
+
 ## 观景长椅与地球
 
 | Blender 4.3.2 回读，1280 × 720 | 更新前 | 更新后 |
@@ -18,7 +48,7 @@
 - [meshoptimizer v0.23](https://github.com/zeux/meshoptimizer/tree/v0.23) 以 MIT 开源，通过 [离线接口](Tools/cache_order.py) 处理 FabricThin0、FabricThin1、LoungeThin1。只在 16 与 32 项缓存模型的顶点变换次数均降低至少 10% 时接受重排。未引入运行时 DLL、采样降级、几何量化或额外减面。三组使用平滑法线，本项目的 Unlit 材质不读取法线。若改为动态光照，应重新检查法线、切线和远景 LOD。
 - 以相同的新材质对照重排前后的三个批次，140,524 个三角形的有序角点位置和 UV 按面排序后完全一致。七组 Blender 读回 JPEG 解码后像素差为零。16 项缓存模型估算从 228,212 次降至 96,255 次，32 项从 218,745 次降至 92,335 次。模型按位置与 UV 分顶点，不包含 UE 构建时的切线拆分、再次排序和硬件差异。该数据不能预测整帧 GPU 耗时。
 
-### 对比更新前的 ue5-optimized
+### 对比早期长椅与地球改造前的版本
 
 关闭编辑器，在 UE5 目录执行。使用原生分辨率，按显示器修改宽高。已有工程在 Test 时按指纹重新导入。首次对比需要能从 origin 获取旧提交。
 
@@ -116,7 +146,7 @@ $env:UE_ROOT = 'D:\Epic\UE_5.6'
 
 | 命令 | 作用 |
 | --- | --- |
-| `.\Deploy.ps1 Check` | 检查 56 个输入文件的 SHA-256，无需安装 UE |
+| `.\Deploy.ps1 Check` | 检查 73 个输入文件的 SHA-256，无需安装 UE |
 | `.\Deploy.ps1 Prepare` | 编译编辑器模块，首次或导入数据变化时生成原生资产 |
 | `.\Deploy.ps1 Test` | 先 Prepare，再实际启动 UE 的游戏模式进行自检，自检不读取或写入个人存档 |
 | `.\Deploy.ps1 Play` | 先 Prepare，再全屏运行游戏模式，可加 `-Windowed` 使用 1600 × 900 窗口 |
@@ -164,7 +194,7 @@ $env:UE_ROOT = 'D:\Epic\UE_5.6'
 
 - 源资源沿用 [V2 许可及清单](../v2/README.md#外部素材与许可)。原始 22 个输入保留在 Payload。Optimized 存放 29 个新网格、共享表面纹理和布局，复用原始地球弧面、星空和显示器。原生资产由编辑器生成，Windows 部署无需 Blender。
 - [optimize.py](Tools/optimize.py) 只对正体积、闭合且方向一致的连通体做背面检查，移除对所有允许眼位均背向的三角形。卧铺布料保留双面。运行时 LOD0 从 567,733 减至 526,660 三角面。32 个区域中 13 个单面，16 个较大网格让 UE 在导入时生成 65% 和 35% 目标比例的远景 LOD，实际结果见导入日志。为避免轮廓和烘焙 UV 损伤，近景保留高精度。
-- 除长椅软装及地球外，UV0 沿用原本含颜色的烘焙光照，UV1 为十个硬表面分区叠加共享的 512 像素、48 cm 周期细纹。八组铭牌使用独立的原始矢量轮廓与常量颜色。未重新分解所有材质的漫反射和光照，源烘焙已经损失的图案无法靠细纹恢复。
+- 八个舱内分区使用新的 UV0 静态材质图集，原有十个硬表面网格通过 UV1 按分区选择 512 像素、48 cm 周期的细节纹理。八组铭牌使用独立的原始矢量轮廓与常量颜色。未重新分解所有材质的漫反射和光照，源烘焙已经损失的图案无法靠细纹恢复。
 - 固定观景眼位的保守可见性按三角形预计算，覆盖 72° 水平视野、宽高比至少 4:3 及有限转动余量。进入安全范围只保留 Orbit 和 Stars 共 34,678 三角面。越界恢复全部组件。普通漫游按分区边界和引擎剔除处理。改变相机轴约束、走动范围、眼高或模型位置时必须重建并复核。
 - [KestrelViewport.cpp](Source/StellarShip/KestrelViewport.cpp) 在 Slate 合成前通过 RHI 保存一次场景颜色，使用渲染线程确认的序号复用，命中时跳过世界绘制。状态变化、方向、FOV、视口尺寸、贴图刷新和失焦使缓存失效。当前只面向静态飞船，新增动画、动态光源或其他渲染变化须同步更新 SceneRevision 或禁用缓存。GPU 仍需传输和合成画面，缓存另占一张同尺寸颜色纹理。
 - [Habitat.cpp](Source/StellarShip/Habitat.cpp) 的交互层使用 Slate，场景内的显示器保留 CanvasRenderTarget，编辑期间暂停重绘，退出同步。专注倒计时不依赖界面绘制频率。
@@ -192,7 +222,7 @@ cmake --build Saved/meshbuild --config Release
 $env:MESHOPT_LIB = (Resolve-Path Saved\meshbuild\Release\meshoptimizer.dll).Path
 ```
 
-仅需检查已提交的资源时运行最后一行。重新生成会改写优化网格与清单，先备份手工修改。改变 V2 设计时先按原 [导出脚本](Tools/export.py)、[显示器脚本](Tools/screen.py)、[原始输入检查](Tools/check_payload.py) 重建 Payload，并同步调整铭牌筛选位置、相机可达范围、分区计数和校验条件。
+仅需检查已提交的资源时运行最后一行。重新生成会改写优化网格与清单，先备份手工修改。修改材质或 UV 分配时请按[完整烘焙步骤](Surfaces.md#开发者复现)操作。改变 V2 设计时先按原 [导出脚本](Tools/export.py)、[显示器脚本](Tools/screen.py)、[原始输入检查](Tools/check_payload.py) 重建 Payload，并同步调整铭牌筛选位置、相机可达范围、分区计数和校验条件。
 
 ```powershell
 $B = 'C:\Program Files\Blender Foundation\Blender 4.3\blender.exe'

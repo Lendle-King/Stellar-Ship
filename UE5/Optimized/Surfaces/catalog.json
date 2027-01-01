@@ -1,0 +1,10 @@
+{
+  "Airlock": ["KS_Airlock", "Brush"],
+  "Berth": ["KS_Berth", "Loom"],
+  "Console": ["KS_Console", "Desk"],
+  "Details": ["KS_Details", null],
+  "Fabric": ["KS_Fabric", null],
+  "Lounge": ["KS_Lounge", null],
+  "Portal": ["KS_Portal", "Brush"],
+  "Shell": ["KS_Shell", "Satin"]
+}
